@@ -422,7 +422,7 @@ function buildTitles(){
   const proj = (k, nm, sub, b0, b1, d0 = .35) => { const t0 = TB(b0) + d0, t1 = CUT(b1);
     title((k === "hud" ? APPICON : gem(k)) + nm, nm.length > 18 ? "lg long" : "lg", L(.08, .62, {py: .66}), t0, t1, {inD: .5, outD: .24});
     title(sub, "cap", L(.08, "calc(62% + clamp(38px, 4.6vw, 76px) * 1.25)", {py: "calc(66% + clamp(34px, 9vw, 56px) * 1.3)"}), t0 + .18, t1, {inD: .5, outD: .24}); };
-  proj("hud", "Hudward", "An anti scam app, live on the Anna App Store", SB.hud, SB.mcp);
+  proj("hud", "Hudward", "An anti-scam app, live on the Anna App Store", SB.hud, SB.mcp);
   proj("mcp", "MCP Security Proxy", "Every AI-agent tool call, logged in a hash-chained trail", SB.mcp, SB.animal);
   proj("animal", "Animal detection", "Night vision on an in-car Pi 5, cars within 1 km warned", SB.animal, SB.solar);
   proj("solar", "Bio-inspired solar screen", "68% less energy over a phone's office day, simulated", SB.solar, SB.sos);
@@ -533,7 +533,7 @@ function frame(now){
   raf2 = requestAnimationFrame(frame);
   const dt = Math.min(.1, Math.max(0, (now - lastNow) / 1000)); lastNow = now;
   if (!ensureHive()){ if (api.hiveDead() || (mode === "wait" && now - waitHive > 9000)) giveUp(); return; }
-  if (mode === "gate"){ gateT += dt; drawGate(gateT); return; }
+  if (mode === "gate"){ gateT += dt; drawGate(gateT); if (api.adaptFrame) api.adaptFrame(now); if (gateT > 2.2) api.prefetchFilm(); return; }
   if (mode === "wait"){ mode = "gate"; begin(true); return; }
   if (mode !== "film" || capture) return;
   if (stalled && now - stallT0 > (audioLive ? 1500 : 1200)){ stalled = false; audioLive = false; }
@@ -546,7 +546,7 @@ function loop2(){ lastNow = performance.now(); if (!raf2) raf2 = requestAnimatio
 function openGate(){
   mode = "gate"; gateT = 0; ov.classList.remove("playing", "ending", "out");
   if (gateEl) gateEl.inert = false; if (ctrlEl) ctrlEl.inert = true;
-  setInert(true); layout(); api.own("film"); api.bootHive(); api.prefetchFilm();
+  setInert(true); layout(); api.own("film"); api.bootHive();
   if (!api.hive() && playBtn){ playBtn.setAttribute("aria-busy", "true"); if (playTxt) playTxt.textContent = "Preparing the hive"; }
   try { audio.preload = "auto"; audio.load(); } catch (e) {}
   warmFonts();
@@ -556,6 +556,7 @@ function openGate(){
 function begin(fromGate){
   if (mode === "film") return;
   if (api.music && !capture) api.music.filmStart();   // inside the visitor's click: the page's music rests (and may follow the film)
+  api.prefetchFilm();
   if (!ensureHive()){ mode = "wait"; waitHive = performance.now(); try { audio.muted = true; audio.play().then(() => { audio.pause(); audio.muted = false; }, () => { audio.muted = false; }); } catch (e) {} loop2(); return; }
   mode = "film"; ft = 0; stalled = true; stallT0 = performance.now(); audioLive = false; heard = skipped = false; landed = released = false; NM = null; heroP = null;
   jumpTop(); layout(); api.own("film"); api.spotsOff(); H3.spot("gate", F.c0, null, {k: 0});
