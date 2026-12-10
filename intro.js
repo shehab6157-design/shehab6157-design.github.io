@@ -1,11 +1,12 @@
-/* Shehab Shibli portfolio intro film: a 55-second title sequence rendered live in the Golden Hive (hive.js)
-   and the project worlds, cut to an original 100 BPM score for piano, strings, horns, harp and bells, played from CC0 orchestral samples (intro.mp3). Loaded by index.html only when it is needed. */
+/* Shehab Shibli portfolio intro film: a 50-second title sequence rendered live in the Golden Hive (hive.js)
+   and the project worlds, cut to "Hybrid Epic Hollywood Trailer" by BFCMUSIC at 120 BPM (Pixabay, Pixabay Content License),
+   with its own sound effects mixed in (intro.mp3). Loaded by index.html only when it is needed. */
 (function(){
 "use strict";
 function init(api){
 /* =========================================================
-   INTRO FILM — 55 seconds, cut to an original organ score at
-   100 BPM (intro.mp3, its sound effects mixed in). The hive
+   INTRO FILM — 50 seconds, cut to a hybrid orchestral trailer
+   at 120 BPM (intro.mp3, its sound effects mixed in). The hive
    (hive.js) is the set for APIS; each other project is shown in
    its own world (the worlds chunk), entered through the
    honeycomb. This file directs it all: cameras, light, events,
@@ -23,11 +24,16 @@ const gateEl = $("introGate"), ctrlEl = ov.querySelector(".intro-ctrl"), fillEl 
 const nameEl = $("introName"), subEl = $("introSub"), replayBtn = $("introReplay"), heroName = $("name");
 const INERT = [document.querySelector(".skip"), $("nav"), $("top"), document.querySelector("body > footer"), $("exam")].filter(Boolean);
 const DEV = /[?&]introdev\b/.test(location.search);
-const BPM = 100, B = 60 / BPM;
-// scene starts in beats (4 to the bar): power on, thesis, APIS, the attack, the alerts, five worlds, back in the hive, credentials, the name, hand-off, end
-const SB = {power: 0, thesis: 4, apis: 12, attack: 16, alerts: 24, mcp: 28, animal: 36, solar: 44, sos: 52, more: 60, real: 72, creds: 76, name: 80, handoff: 88, end: 92};
+const BPM = 120, B = 60 / BPM;
+// the worlds' clocks below were set when the film ran at 100 BPM (a beat of .6 s); CR keeps each world's story on its beats
+const CR = .6 / B;
+// scene starts in beats (4 to the bar): power on, thesis, APIS, the attack, the alerts, six worlds, back in the hive, credentials, the name, hand-off, end
+// (the music, cut for the film: the trailer's opening hits land on the thesis, APIS, the seal and the dive; its groove enters with the
+//  MCP proxy; its cymbal swell carries the last world into the comb, its break is the hush under the name, its big hit is the hand-off)
+const SB = {power: 0, thesis: 4, apis: 12, attack: 16, alerts: 24, hud: 28, mcp: 36, animal: 44, solar: 52, sos: 60, more: 68, real: 80, creds: 84, name: 88, handoff: 96, end: 100};
 const ST = {}; for (const k in SB) ST[k] = SB[k] * B;
 const END = ST.end;
+const FIRST = "hud";   // the first world, the one the camera dives into from the alerts
 const TB = b => b * B;
 
 /* ---------- easing ---------- */
@@ -139,12 +145,13 @@ let F = null;   // everything that depends on the comb (cells, shots), built onc
 // the projects, each in its own world, entered through the honeycomb: their beats, the world's own clock (start, speed),
 // the camera's move (from, to: position, target, lens), its depth of field, and where the honeycomb opens from
 const WSEG = [
-  {key: "mcp", b0: SB.mcp, b1: SB.animal, clock: [7.2, 1], from: [[-3.7, 1.7, 5.9], [-.25, 1.75, -1.4], 32], to: [[2.7, 3.5, 8.1], [.4, 1.9, -1.6], 30], range: 9},
+  {key: "hud", b0: SB.hud, b1: SB.mcp, clock: [0, 2], shot: [[0, 0], [1, 1]], range: 9, shift: [.17, .04]},   // its camera follows the scout from round to round
+  {key: "mcp", b0: SB.mcp, b1: SB.animal, clock: [7.2, 1], from: [[-3.7, 1.7, 5.9], [-.25, 1.75, -1.4], 32], to: [[2.7, 3.5, 8.1], [.4, 1.9, -1.6], 30], range: 9, origin: [.86, .5]},
   {key: "animal", b0: SB.animal, b1: SB.solar, clock: [1.16, 1.6], shot: [[0, 0], [.2, .03], [.27, .06], [.45, .5], [.7, .9], [1, 1]], range: 40, origin: [.86, .52], shift: [.1, 0]},
   {key: "solar", b0: SB.solar, b1: SB.sos, clock: [1.4, 2.9], from: [[.9, 3.2, 4.6], [.4, 1.45, -.1], 32], to: [[2.5, 4.0, 8.3], [.8, 1.35, -.3], 30], range: 14, origin: [.18, .28], shift: [.18, .13]},
   {key: "sos", b0: SB.sos, b1: SB.more, clock: [3.6, 1.55], from: [[2.7, 1.15, 3.9], [-3.0, .1, -.3], 34], to: [[-6.6, 3.6, 12.6], [-1.4, .1, 0], 34], range: 3000, origin: [.5, .86]},
   {key: "relay", b0: SB.more, b1: SB.real, clock: [6.2, 1.3], rail: true, range: 13, origin: [.14, .5], shift: [.2, .05]}];
-const CELLAT = {mcp: [-.9, 1.6], animal: [4.5, -2.4], solar: [1.8, 4.4], sos: [6.9, 1.2], relay: [6, 6.2]};   // the cells the page lights for them
+const CELLAT = {hud: [1.2, -1.2], mcp: [-.9, 1.6], animal: [4.5, -2.4], solar: [1.8, 4.4], sos: [6.9, 1.2], relay: [6, 6.2]};   // the cells the page lights for them
 function prepare(h){
   const cells = h.cells, R0 = rnd(2026);
   const top = (i, dz = 0) => [cells[i].x, cells[i].y, cells[i].h + dz];
@@ -152,7 +159,7 @@ function prepare(h){
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--){ const j = (R0() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const Col = hex => { const n = parseInt(hex.slice(1), 16); return {r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255}; };
   const lin = c => ({r: Math.pow(c.r, 2.2) * 1.4, g: Math.pow(c.g, 2.2) * 1.4, b: Math.pow(c.b, 2.2) * 1.4});   // gem colours as light
-  const G = {apis: lin(Col(PC.apis)), mcp: lin(Col(PC.mcp)), animal: lin(Col(PC.animal)), solar: lin(Col(PC.solar)), sos: lin(Col(PC.sos)), scam: lin(Col(PC.scam)), phish: lin(Col(PC.phish)), ai: lin(Col(PC.ai))};
+  const G = {apis: lin(Col(PC.apis)), hud: lin(Col(PC.hud)), mcp: lin(Col(PC.mcp)), animal: lin(Col(PC.animal)), solar: lin(Col(PC.solar)), sos: lin(Col(PC.sos)), scam: lin(Col(PC.scam)), phish: lin(Col(PC.phish)), ai: lin(Col(PC.ai))};
   G.relay = G.scam;
   const c0 = near(0, 0);
   // traffic for the thesis: packets wandering cell to cell
@@ -180,7 +187,7 @@ function prepare(h){
   { const m = top(attackPath[3]); m[2] = .5;
     shot(SB.attack, SB.alerts, pose([m[0] - 2.4, m[1] - 9.8, m[2] + 6.6], m, 30, {sx: .14, range: 4.2}), pose([m[0] - .4, m[1] - 9.1, m[2] + 6.0], m, 30, {sx: .14, range: 4.2})); }
   // the alerts: from above, they flare red and most go dark; then the camera dives into the first project's cell (cameraAt)
-  shot(SB.alerts, SB.mcp, pose([6, -30, 40], [1, 2, 0], 30, {sx: .2, range: 16, portSy: .2}), pose([3.2, -27.5, 37.5], [1, 2, 0], 30, {sx: .2, range: 16, portSy: .2}));
+  shot(SB.alerts, SB[FIRST], pose([6, -30, 40], [1, 2, 0], 30, {sx: .2, range: 16, portSy: .2}), pose([3.2, -27.5, 37.5], [1, 2, 0], 30, {sx: .2, range: 16, portSy: .2}));
   // back in the hive: the camera cranes up until the whole comb glows below (it starts as the last world closes into the comb)
   shot(SB.real - 1, SB.creds, pose([-7, -15, 3.8], [0, 2, 1], 34, {}), pose([0, -7.5, 41], [0, 1.5, 0], 34, {roll: .3}), eMove);
   // credentials: a slow track along the comb as each one is sealed in gold
@@ -190,7 +197,7 @@ function prepare(h){
   shot(SB.name, SB.handoff, pose([0, -19.5, 2.9], [0, 0, 1.1], 36, {focusAdj: -5, range: 3}), pose([0, -13.5, 8.6], [0, 2.5, .5], 32, {focusAdj: -6, range: 3.5}));
   // a project whose world is not ready (a slow device): a macro on its lit cell instead
   const rot = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a), v[2]];
-  const MACRO = {}; WSEG.forEach((s, i) => { const t = top(wcell[s.key]), ang = [-.18, .4, -.2, .62, .1][i];
+  const MACRO = {}; WSEG.forEach((s, i) => { const t = top(wcell[s.key]), ang = [.3, -.18, .4, -.2, .62, .1][i];
     const o1 = rot([-2.5, -6.1, 4.4], ang), o2 = rot([-1.9, -5.2, 3.7], ang), tg = [t[0], t[1] + .1, t[2] - .06];
     MACRO[s.key] = [pose(tg.map((v, k) => v + o1[k]), tg, 30, {range: 1.7, sx: .16, sy: .06}), pose(tg.map((v, k) => v + o2[k]), tg, 30, {range: 1.5, sx: .16, sy: .06})]; });
   F = {c0, walks, cA, attackPath, alerts, alertsKept, alertsGone, wcell, creds, G, S, T0, MACRO, use: {}};
@@ -236,7 +243,7 @@ function levels(h, t){
   else if (t < ST.apis){ g.base = 1; g.honey = 1; st = .85; }
   else if (t < ST.attack){ g.base = .8; g.honey = .7; st = .62; }
   else if (t < ST.alerts){ g.base = .9; g.honey = .8; st = .78; }
-  else if (t < ST.mcp){ g.base = .3; g.honey = .12; st = .5; }
+  else if (t < ST[FIRST]){ g.base = .3; g.honey = .12; st = .5; }
   else if (t < ST.real - TB(1)){ g.base = .7; g.honey = .55; st = .62; }
   else if (t < ST.creds){ g.base = 1; g.honey = 1; st = .95; }
   else if (t < ST.name){ g.base = 1; g.honey = .9; st = .85; }
@@ -268,9 +275,9 @@ function cameraAt(h, t){
   { const d = Math.hypot(p.pos[0] - p.tgt[0], p.pos[1] - p.tgt[1], p.pos[2] - p.tgt[2]), a = d * .0055;
     p.pos[0] += a * Math.sin(t * .83 + 1.3); p.pos[1] += a * .6 * Math.sin(t * .61 + .4); p.pos[2] += a * .5 * Math.sin(t * 1.07 + 2.1); }
   if (t >= ST.alerts && t < ST.real - TB(1)){   // the dive: from the alerts overview straight down into the first project's cell
-    const c = h.cells[F.wcell.mcp], tg = [c.x, c.y, c.h + .2], dv = Math.hypot(p.pos[0] - tg[0], p.pos[1] - tg[1], p.pos[2] - tg[2]) || 1, D = 6.2;
+    const c = h.cells[F.wcell[FIRST]], tg = [c.x, c.y, c.h + .2], dv = Math.hypot(p.pos[0] - tg[0], p.pos[1] - tg[1], p.pos[2] - tg[2]) || 1, D = 6.2;
     const dive = pose(tg.map((v, i) => v + (p.pos[i] - tg[i]) / dv * D), tg, 26, {range: 3.5});
-    const kd = eIO(ramp(t, TB(SB.mcp - 1.2), TB(1.6))); p = mixP(p, dive, kd); p.roll = (p.roll || 0) + DIVE_TURN * kd;
+    const kd = eIO(ramp(t, TB(SB[FIRST] - 1.2), TB(1.6))); p = mixP(p, dive, kd); p.roll = (p.roll || 0) + DIVE_TURN * kd;
   }
   applyCam(h, p);
 }
@@ -280,13 +287,12 @@ function applyRaw(h, q, hp, u){
   const d = Math.hypot(q.pos[0] - q.tgt[0], q.pos[1] - q.tgt[1], q.pos[2] - q.tgt[2]);
   v.focus = lerp(d, hp.focus, u); v.range = lerp(d * .36, hp.range, u);
 }
-// the gold line of the last world: the camera travels along it, slowing at each station (beats 2, 6 and 10 of the segment)
-const RX = [-8.3, .9, 8.4], RM = [RX[1] - RX[0], (RX[2] - RX[0]) / 2, RX[2] - RX[1]];
+// the gold line of the last world: the camera drifts at ScamShield, travels along the line and settles on the AI assistant
+// (two stations since the phishing detector grew into Hudward; the move runs from beat 4.2 to beat 7.8 of the segment)
+const RX = [-5.3, 5.4];
 function railX(b){
-  const u = b / 4 - .5, s = u - .62 * Math.sin(2 * Math.PI * u) / (2 * Math.PI);
-  if (s <= 0) return RX[0] + s * RM[0]; if (s >= 2) return RX[2] + (s - 2) * RM[2];
-  const i = s < 1 ? 0 : 1, x = s - i, x2 = x * x, x3 = x2 * x;
-  return (2 * x3 - 3 * x2 + 1) * RX[i] + (x3 - 2 * x2 + x) * RM[i] + (-2 * x3 + 3 * x2) * RX[i + 1] + (x3 - x2) * RM[i + 1];
+  const k = Math.min(1, Math.max(0, (b - 4.2) / 3.6)), e = k * k * k * (k * (k * 6 - 15) + 10);
+  return RX[0] + (RX[1] - RX[0]) * e + (b - 6) * .06;
 }
 const posA = [0, 0, 0], tgtA = [0, 0, 0];
 // a smooth, monotone curve through [x, y] knots (Fritsch-Carlson): a segment's progress mapped onto a world's own camera path
@@ -312,7 +318,7 @@ function rollAt(s, t){
 }
 function worldCam(h, s, t){
   const w = h.worlds.get(s.key); if (!w) return;
-  if (!s.fn) s.fn = tt => s.clock[0] + (tt - TB(s.b0)) * s.clock[1];
+  if (!s.fn) s.fn = tt => s.clock[0] + (tt - TB(s.b0)) * s.clock[1] * CR;
   w.clock = s.fn;
   if (s.shot){   // the world's own camera path (it knows its car and its cloud), timed to the segment
     if (!s.uOf) s.uOf = mono(s.shot);
@@ -360,7 +366,8 @@ function releaseWorlds(h){ if (h) for (const s of WSEG){ const w = h.worlds.get(
 function postAt(h, t){
   const p = h.post;
   p.fade = t < ST.thesis ? eSine(ramp(t, 0, .8)) : 1;
-  let kick = 0; for (const [b, k] of [[SB.attack, .7], [SB.mcp, .8], [SB.real, .8], [SB.handoff, 1]]){ const d = t - TB(b); if (d >= 0 && d < 1.8) kick += k * Math.exp(-d / .3) * Math.min(1, d / .025); }
+  // the light flares on the music's hits: the thesis, APIS, the seal, the dive, the groove's entry, back in the comb, the hand-off
+  let kick = 0; for (const [b, k] of [[SB.thesis, .5], [SB.apis, .7], [SB.attack + 4, .5], [SB[FIRST], .9], [SB.mcp, .45], [SB.real, .6], [SB.handoff, 1]]){ const d = t - TB(b); if (d >= 0 && d < 1.8) kick += k * Math.exp(-d / .3) * Math.min(1, d / .025); }
   p.exposure = 1 + .15 * kick;
   p.haze = t >= ST.name && t < ST.handoff ? .34 * eSine(ramp(t, ST.name, TB(2))) : t >= ST.handoff ? .34 * (1 - eSine(ramp(t, ST.handoff, TB(3)))) : 0;
   p.bloom = (t < ST.thesis ? .5 : .38) + .14 * kick; p.vignette = t < ST.thesis ? 1 : .85; p.dof = 1; p.motes = 1; p.grain = .035;
@@ -369,7 +376,7 @@ function postAt(h, t){
   if (t < ST.thesis) b = .5 * ramp(t, .2, .4) * (1 - ramp(t, 2.1, .3));
   else if (t < ST.apis){ l = .55; c = .2; }
   else if (t < ST.attack) c = .7;
-  else if (t < ST.mcp) l = .95;
+  else if (t < ST[FIRST]) l = .95;
   else if (t < ST.real){ l = .62; b = .6; }
   else if (t < ST.creds) c = .75;
   else if (t < ST.name) r = .95;
@@ -380,10 +387,21 @@ function postAt(h, t){
 const L = (x, y, o = {}) => () => PORT ? Object.assign({x: .07, y: o.py != null ? o.py : .66, al: "left"}, o.port || {}) : Object.assign({x, y}, o.land || {});
 const C = (y, o = {}) => () => PORT ? Object.assign({x: .5, y: o.py != null ? o.py : y, ax: .5, ay: .5, al: "center"}, o.port || {}) : {x: .5, y, ax: .5, ay: .5, al: "center"};
 const gem = k => `<span class="gem" style="--c:var(--c-${k})" aria-hidden="true"></span>`;
+// Hudward's title carries the app's own icon: it nods and calls with the hoopoe in the soundtrack, and catches the light as its day is done
+const APPICON = `<span class="appicon" aria-hidden="true"><img src="hudward-icon.webp" alt="" decoding="async"><i class="glint"></i><i class="ring"></i><i class="ring"></i><i class="ring"></i></span>`;
+const CALL = [29.5, 30, 30.5].map(TB), GLINT = TB(34);   // the call's three notes (on the eighth notes after its first catch), the glint
+let IC = null;
+function iconAt(t){
+  if (!IC){ const el = TT.querySelector(".appicon"); if (!el) return; IC = {el, rings: [...el.querySelectorAll(".ring")], glint: el.querySelector(".glint")}; }
+  let nod = 0; for (const c of CALL){ const d = (t - c) / .26; if (d > 0 && d < 1) nod = Math.max(nod, Math.sin(Math.PI * d)); }
+  ST_(IC.el, "--ir", (-4 * nod).toFixed(2) + "deg"); ST_(IC.el, "--iy", (-.045 * nod).toFixed(3) + "em");
+  IC.rings.forEach((r, i) => { const d = (t - CALL[i]) / .75, on = d > 0 && d < 1; ST_(r, "opacity", on ? ((1 - d) * .8).toFixed(3) : "0"); ST_(r, "transform", on ? `scale(${(1 + .75 * eOut(d)).toFixed(3)})` : "none"); });
+  const g = (t - GLINT) / .75; ST_(IC.glint, "--gx", (g > 0 && g < 1 ? -120 + 360 * eIO(g) : -120).toFixed(1) + "%");
+}
 function buildTitles(){
   if (titles.length) return;
   const CUT = b => TB(b) - .3;   // every title is gone by the cut
-  title("A portfolio, in under a minute", "q", C(.8, {py: .8}), .35, CUT(SB.thesis) - .15, {inD: .7});
+  title("A portfolio, in a minute", "q", C(.8, {py: .8}), .35, CUT(SB.thesis) - .15, {inD: .7});
   // thesis
   title("Network defenses", "xl", L(.08, .13, {py: .56}), TB(SB.thesis), CUT(SB.apis), {letters: true, stagger: .028});
   title("modeled on", "xl", L(.08, "calc(13% + 1.08em)", {py: "calc(56% + 1.08em)"}), TB(SB.thesis + 2), CUT(SB.apis), {letters: true, stagger: .03});
@@ -397,20 +415,20 @@ function buildTitles(){
   num('<span class="n">96</span><small>%</small>', TB(SB.attack + 3.8), CUT(SB.alerts), {t0: TB(SB.attack + 3.8), d: TB(1.6), from: 0, to: 96, fmt: v => Math.round(v)});
   cap("of the red team's stolen-credential logins caught", "", TB(SB.attack + 4.1), CUT(SB.alerts), .56, .74);
   cap("166 of 173, real LANL data", "dim", TB(SB.attack + 4.7), CUT(SB.alerts), .64, .82);
-  num('<span class="n">79.2</span><small>%</small>', TB(SB.alerts + .3), CUT(SB.mcp) - .4, {t0: TB(SB.alerts + .3), d: TB(1.8), from: 0, to: 79.2, fmt: v => v.toFixed(1)});
-  cap("fewer false positives on LANL's real network data", "", TB(SB.alerts + .6), CUT(SB.mcp) - .4, .56, .74);
-  cap("2,896 alerts → 603", "dim", TB(SB.alerts + 1.2), CUT(SB.mcp) - .4, .64, .82);
+  num('<span class="n">79.2</span><small>%</small>', TB(SB.alerts + .3), CUT(SB[FIRST]) - .4, {t0: TB(SB.alerts + .3), d: TB(1.8), from: 0, to: 79.2, fmt: v => v.toFixed(1)});
+  cap("fewer false positives on LANL's real network data", "", TB(SB.alerts + .6), CUT(SB[FIRST]) - .4, .56, .74);
+  cap("2,896 alerts → 603", "dim", TB(SB.alerts + 1.2), CUT(SB[FIRST]) - .4, .64, .82);
   // the projects, each in its world
   const proj = (k, nm, sub, b0, b1, d0 = .35) => { const t0 = TB(b0) + d0, t1 = CUT(b1);
-    title(gem(k) + nm, nm.length > 18 ? "lg long" : "lg", L(.08, .62, {py: .66}), t0, t1, {inD: .5, outD: .24});
+    title((k === "hud" ? APPICON : gem(k)) + nm, nm.length > 18 ? "lg long" : "lg", L(.08, .62, {py: .66}), t0, t1, {inD: .5, outD: .24});
     title(sub, "cap", L(.08, "calc(62% + clamp(38px, 4.6vw, 76px) * 1.25)", {py: "calc(66% + clamp(34px, 9vw, 56px) * 1.3)"}), t0 + .18, t1, {inD: .5, outD: .24}); };
+  proj("hud", "Hudward", "An anti scam app, live on the Anna App Store", SB.hud, SB.mcp);
   proj("mcp", "MCP Security Proxy", "Every AI-agent tool call, logged in a hash-chained trail", SB.mcp, SB.animal);
   proj("animal", "Animal detection", "Night vision on an in-car Pi 5, cars within 1 km warned", SB.animal, SB.solar);
   proj("solar", "Bio-inspired solar screen", "68% less energy over a phone's office day, simulated", SB.solar, SB.sos);
   proj("sos", "S.O.S", "NASA Space Apps 2025, 3rd place, as team leader", SB.sos, SB.more);
-  proj("scam", "ScamShield", "Warns on likely scams, never blocks", SB.more, SB.more + 4, .2);
-  proj("phish", "Phishing Detector", "9 of 12 phishing emails caught, 0 false alarms", SB.more + 4, SB.more + 8, .1);
-  proj("ai", "Personal AI Assistant", "Memory in SQLite, answers from the Claude API", SB.more + 8, SB.real, .1);
+  proj("scam", "ScamShield", "Warns on likely scams, never blocks", SB.more, SB.more + 6, .2);
+  proj("ai", "Personal AI Assistant", "Memory in SQLite, answers from the Claude API", SB.more + 6, SB.real, .1);
   // back in the hive
   title("tested on", "md", C(.36, {py: .6}), TB(SB.real + .4), CUT(SB.creds), {inD: .7});
   title("real data.", "xxl", C(.5, {py: .7}), TB(SB.real + 1), CUT(SB.creds), {letters: true, stagger: .05, inD: .8});
@@ -481,7 +499,7 @@ function render(t){
   const h = H3; if (!h) return;
   levels(h, t); cameraAt(h, t); postAt(h, t); worldsAt(h, t);
   h.render(t);
-  drawTitles(t);
+  drawTitles(t); iconAt(t);
 }
 // the gate: the studio is dark, one cell breathes while the visitor decides
 function drawGate(gt){

@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Instrument+Sans:wdth,wght@75..100,400..700&family=IBM+Plex+Mono:wght@400;500&display=swap" media="print" id="fontcss">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Instrument+Sans:wdth,wght@75..100,400..700&family=IBM+Plex+Mono:wght@400;500&display=swap"></noscript>
 <script>(function(){var l=document.getElementById("fontcss");if(l){if(l.sheet)l.media="all";else l.addEventListener("load",function(){l.media="all"});}})();</script>
-<script>(function(){try{var d=document.documentElement,q=location.search,n=navigator,seen=false,still=false;try{seen=sessionStorage.getItem("ss-intro")==="seen"}catch(e){}try{still=localStorage.getItem("ss-motion")==="off"}catch(e){}var bot=/bot|crawl|spider|lighthouse|slurp|bingpreview|facebookexternalhit|embedly|whatsapp|telegram|linkedinbot|twitterbot|headless/i.test(n.userAgent||"")||n.webdriver;var rm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;var gl=!!window.WebGL2RenderingContext;if(/[?&]intro=1\b/.test(q)||(!/[?&]intro=0\b/.test(q)&&gl&&!seen&&!still&&!bot&&!rm&&!location.hash)){d.classList.add("intro-hold","intro-show");var s=document.createElement("script");s.src="intro.js?v=9a02bb6c";s.async=true;s.setAttribute("data-intro","1");document.head.appendChild(s);var off=function(){if(!window.__introReady&&d.classList.contains("intro-show")){d.classList.remove("intro-hold","intro-show");dispatchEvent(new Event("intro-off"))}};addEventListener("load",function(){setTimeout(off,300)});setTimeout(off,9000)}}catch(e){}})();</script>
+<script>(function(){try{var d=document.documentElement,q=location.search,n=navigator,seen=false,still=false;try{seen=sessionStorage.getItem("ss-intro")==="seen"}catch(e){}try{still=localStorage.getItem("ss-motion")==="off"}catch(e){}var bot=/bot|crawl|spider|lighthouse|slurp|bingpreview|facebookexternalhit|embedly|whatsapp|telegram|linkedinbot|twitterbot|headless/i.test(n.userAgent||"")||n.webdriver;var rm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;var gl=!!window.WebGL2RenderingContext;if(/[?&]intro=1\b/.test(q)||(!/[?&]intro=0\b/.test(q)&&gl&&!seen&&!still&&!bot&&!rm&&!location.hash)){d.classList.add("intro-hold","intro-show");var s=document.createElement("script");s.src="intro.js?v=4de6b984";s.async=true;s.setAttribute("data-intro","1");document.head.appendChild(s);var off=function(){if(!window.__introReady&&d.classList.contains("intro-show")){d.classList.remove("intro-hold","intro-show");dispatchEvent(new Event("intro-off"))}};addEventListener("load",function(){setTimeout(off,300)});setTimeout(off,9000)}}catch(e){}})();</script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Person","name":"Shehab Shibli","alternateName":"שהאב שיבלי","url":"https://shehab6157-design.github.io/","email":"mailto:shehab6157@gmail.com","jobTitle":"Network Engineering and Computer Security Graduate","image":"https://shehab6157-design.github.io/shehab-shibli.jpg","alumniOf":{"@type":"CollegeOrUniversity","name":"Jordan University of Science and Technology"},"knowsLanguage":["Arabic","English","Hebrew"],"knowsAbout":["Network security","Anomaly detection","Lateral movement detection","AI agent security","Scam and phishing detection","Digital work instructions","AWS","Cisco networking"],"sameAs":["https://www.linkedin.com/in/shehab-shibli","https://github.com/shehab6157-design"]}
 </script>
@@ -274,6 +274,17 @@ html:not(.hive-live) .pick-hint{display:none}
 .facts li{position:relative;padding-left:20px}
 .facts li::before{content:"";position:absolute;left:2px;top:.52em;width:7px;height:8px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--c);background:color-mix(in srgb,var(--c) 80%,var(--wax))}
 .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+/* Hudward's store badge: the app's own icon, where it lives, and the way in */
+.appbadge{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:12px 16px;margin-top:22px;padding:14px;border:1px solid rgb(242 207 91 / .32);border-radius:18px;corner-shape:bevel;background:linear-gradient(180deg,rgb(242 207 91 / .07),rgb(242 207 91 / .02));color:var(--wax);text-decoration:none;transition:border-color var(--d-ui) var(--e-out),background var(--d-ui) var(--e-out)}
+.appbadge:hover{border-color:rgb(242 207 91 / .7);background:linear-gradient(180deg,rgb(242 207 91 / .11),rgb(242 207 91 / .03))}
+.appbadge:hover .ab-btn{filter:brightness(1.07) saturate(1.05)}
+.appbadge img{width:56px;height:56px;border-radius:13px;box-shadow:0 0 0 1px rgb(227 176 75 / .5),0 10px 24px -12px rgb(0 0 0 / .8)}
+.ab-text{display:grid;gap:4px;min-width:0}
+.ab-name{color:var(--wax);font:500 20px/1.15 var(--f-display)}
+.ab-sub{color:var(--wax-2);font-size:14px;line-height:1.45}
+.ab-btn{pointer-events:none}
+.appbadge + .links{margin-top:12px}
+@media (max-width:560px){.appbadge{grid-template-columns:48px minmax(0,1fr)}.appbadge img{width:48px;height:48px;border-radius:11px}.ab-btn{grid-column:1 / -1;width:100%}}
 .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;margin:16px 0 4px}
 .metric{display:grid;align-content:start;gap:6px;padding-top:12px;border-top:1px solid var(--c);border-top:1px solid color-mix(in srgb,var(--c) 50%,transparent)}
 .metric b{color:var(--wax);font:500 clamp(30px,2.6vw,40px)/1 var(--f-display);font-variant-numeric:lining-nums;letter-spacing:-.01em;white-space:nowrap}
@@ -536,6 +547,7 @@ footer{padding:28px 0 34px;border-top:1px solid rgb(227 176 75 / .12);background
   .hero .ch,.hero .status,.hero .thesis,.hero .lede,.hero .cta,.hero .badges{animation:none!important;opacity:1!important}
   .btn{border:0;padding:0;min-height:0;color:#111;background:none!important;box-shadow:none!important}
   .btn.gold{color:#111}
+  .appbadge{background:none!important;border-color:#bbb!important}.ab-btn{display:none!important}
   a[href^="http"]::after{content:" (" attr(href) ")";font-size:11px;color:#555;word-break:break-all}
   .certs,.skills{grid-template-columns:1fr 1fr}
   .chap{display:block;min-height:0;padding:0 0 18px}.chap::before{display:none}
@@ -569,6 +581,11 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
 .ft.md{font:400 clamp(26px,3vw,46px)/1.1 var(--f-display);color:var(--wax-2)}
 .ft.lg{display:none;align-items:center;gap:.32em;font:500 clamp(40px,4.6vw,78px)/1 var(--f-display);letter-spacing:-.012em}
 .ft.lg .gem{width:.26em;height:.3em}
+.ft .appicon{position:relative;flex:none;width:1.06em;height:1.06em;margin-right:.04em;transform:translateY(calc(-.02em + var(--iy,0em))) rotate(var(--ir,0deg));transform-origin:50% 85%}
+.ft .appicon img{display:block;width:100%;height:100%;border-radius:.23em;box-shadow:0 0 0 1px rgb(227 176 75 / .55),0 .16em .5em -.12em rgb(0 0 0 / .75)}
+.ft .appicon .ring{position:absolute;inset:0;border-radius:.23em;border:1.5px solid rgb(242 207 91 / .85);opacity:0}
+.ft .appicon .glint{position:absolute;inset:0;overflow:hidden;border-radius:.23em}
+.ft .appicon .glint::before{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:45%;background:linear-gradient(100deg,transparent,rgb(255 244 214 / .5),transparent);transform:translateX(var(--gx,-120%)) skewX(-14deg)}
 .ft.num{font:500 clamp(84px,11.4vw,196px)/.9 var(--f-display);letter-spacing:-.025em;font-variant-numeric:lining-nums tabular-nums}
 .ft.num small{font-size:.42em;letter-spacing:0;color:var(--wax-2)}
 .ft.cap{max-width:30ch;white-space:normal;color:var(--wax-2);font:400 clamp(16px,1.4vw,22px)/1.42 var(--f-body)}
@@ -628,14 +645,14 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
       <button class="btn gold ig-play" id="introPlay" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.6v10.8L13.2 8z" fill="currentColor"/></svg><span id="introPlayTxt">Play the intro</span></button>
       <button class="ig-skip" id="introGateSkip" type="button">Skip to the portfolio</button>
     </div>
-    <p class="ig-note">A 55-second film with music<span class="ig-kbd">. Press Esc to skip.</span></p>
+    <p class="ig-note">A one-minute film with music<span class="ig-kbd">. Press Esc to skip.</span></p>
   </div>
   <div class="intro-ctrl">
     <button class="ic-btn" id="introSkip" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5 7.5 8 2 12.5zM8 3.5 13.5 8 8 12.5z" fill="currentColor"/></svg>Skip intro</button>
     <button class="ic-btn" id="introSound" type="button" aria-pressed="true"><svg class="i-on" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h2.6L8 3v10L4.6 10H2z" fill="currentColor"/><path d="M10.4 5.6a3.4 3.4 0 0 1 0 4.8M12.3 3.8a6 6 0 0 1 0 8.4" stroke="currentColor" stroke-width="1.3" fill="none"/></svg><svg class="i-off" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h2.6L8 3v10L4.6 10H2z" fill="currentColor"/><path d="M10.5 6l4 4M14.5 6l-4 4" stroke="currentColor" stroke-width="1.3"/></svg>Sound</button>
   </div>
   <div class="intro-prog" aria-hidden="true"><i id="introFill"></i></div>
-  <audio id="introAudio" src="intro.mp3?v=377cdc6e" preload="none"></audio>
+  <audio id="introAudio" src="intro.mp3?v=5690b7e7" preload="none"></audio>
 </div>
 <a class="skip" href="#work">Skip to projects</a>
 <div class="stage3d" id="stage3d" aria-hidden="true">
@@ -810,7 +827,7 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
           <div class="body">
             <p class="kicker"><span class="tag">Live on the Anna App Store</span><span>Anti scam app</span></p>
             <h3>Hudward: spot the scam before it reaches you</h3>
-            <p>One minute a day trains your eye. Every day there are three rounds, a text message, a social media post and a phone call, and you decide if each one is a scam or real. Hudward then marks the signs in the message itself.</p>
+            <p>Hudward is the updated version of my phishing detector, rebuilt as a live app. One minute a day trains your eye. Every day there are three rounds, a text message, a social media post and a phone call, and you decide if each one is a scam or real. Hudward then marks the signs in the message itself.</p>
             <ul class="facts">
               <li>Built in Anna's Founding Builder Program</li>
               <li>The Check tab looks at any message you are not sure about: where each link really goes, look alike letters, fake senders and text hidden in invisible characters</li>
@@ -819,8 +836,12 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
               <li>English, Hebrew and Arabic, with a simple mode for parents and grandparents</li>
             </ul>
             <ul class="chips"><li>Anna app</li><li>Scam detection</li><li>English, Hebrew, Arabic</li></ul>
+            <a class="appbadge" href="https://anna.partners/store/@shehab-shibli/hudward" target="_blank" rel="noopener">
+              <img src="hudward-icon.webp" alt="" width="56" height="56" loading="lazy" decoding="async">
+              <span class="ab-text"><span class="ab-name">Try Hudward on Anna</span><span class="ab-sub">It is live on the Anna App Store. Open it and try today's three rounds, it takes about a minute.</span></span>
+              <span class="btn gold ab-btn" aria-hidden="true">Open Hudward</span>
+            </a>
             <div class="links">
-              <a class="btn gold" href="https://anna.partners/store/@shehab-shibli/hudward" target="_blank" rel="noopener">Open Hudward</a>
               <a class="btn" href="https://youtu.be/CFCAFgwjGrA" target="_blank" rel="noopener">Watch the video</a>
               <a class="btn" href="https://www.tiktok.com/@hudward_app" target="_blank" rel="noopener">Follow on TikTok</a>
             </div>
@@ -945,26 +966,12 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
             <div class="body">
               <p class="kicker"><span class="gem" aria-hidden="true"></span><span class="tag">In development</span></p>
               <h3>ScamShield</h3>
-              <p>A messenger prototype on the Matrix protocol with my own self-hosted Dendrite homeserver. My client checks every incoming message for scam signals and flags likely scams with a warning instead of blocking them. Next: end-to-end encryption and my phishing detector's engine.</p>
+              <p>A messenger prototype on the Matrix protocol with my own self-hosted Dendrite homeserver. My client checks every incoming message for scam signals and flags likely scams with a warning instead of blocking them. Next: end-to-end encryption and Hudward's detection engine.</p>
               <ul class="chips"><li>Matrix</li><li>Dendrite</li><li>Node.js</li></ul>
               <div class="links"><a class="btn" href="https://github.com/shehab6157-design/scamshield" target="_blank" rel="noopener">View the code</a></div>
             </div>
           </article>
-          <article class="cell mini" data-host data-focus="1" style="--c:var(--c-phish)">
-            <div class="specimen"><canvas data-scene="inbox" aria-hidden="true"></canvas></div>
-            <div class="body">
-              <p class="kicker"><span class="gem" aria-hidden="true"></span><span class="tag">Finished</span></p>
-              <h3>Phishing Detector</h3>
-              <p>Flags phishing and scam messages by combining three signals: a TF-IDF text model, regex-based behavioral signals and simulated sender history.</p>
-              <div class="metrics">
-                <div class="metric"><b>9/12</b><span>phishing caught on my test set</span></div>
-                <div class="metric"><b>0/12</b><span>false positives on my test set</span></div>
-              </div>
-              <ul class="chips"><li>TF-IDF + LogReg</li><li>Regex signals</li></ul>
-              <div class="links"><a class="btn" href="https://github.com/shehab6157-design/ai-phishing-detector" target="_blank" rel="noopener">View the code</a></div>
-            </div>
-          </article>
-          <article class="cell mini" data-host data-focus="2" style="--c:var(--c-ai)">
+          <article class="cell mini" data-host data-focus="1" style="--c:var(--c-ai)">
             <div class="specimen"><canvas data-scene="memory" aria-hidden="true"></canvas></div>
             <div class="body">
               <p class="kicker"><span class="gem" aria-hidden="true"></span><span class="tag">Full-stack build</span></p>
@@ -1016,7 +1023,8 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
       <h2 id="expTitle">Experience and training</h2>
     </header>
     <ol class="timeline">
-      <li class="job now" style="--c:var(--c-apis)"><div class="when">2025 to present</div><span class="node" aria-hidden="true"></span><div><h3>Independent security and AI projects</h3><p class="org">Self-directed</p><p>I design, build and test my own tools, from framing the problem to testing against real data: APIS, Core Defense, the MCP Security Proxy, the phishing detector, Hudward, RightPart, ScamShield and a personal AI assistant on the Claude API.</p></div></li>
+      <li class="job now" style="--c:var(--c-rp)"><div class="when">2026 to present</div><span class="node" aria-hidden="true"></span><div><h3>Assembly and Test Technician</h3><p class="org">Medimor</p><p>I build InMode laser machines by hand, about five to six hours per unit, from the hardware to the pipes, electrical parts and battery. I register each main part in the system by its code and QR code, then test every unit to check that all of its pipes work properly.</p></div></li>
+      <li class="job now" style="--c:var(--c-apis)"><div class="when">2025 to present</div><span class="node" aria-hidden="true"></span><div><h3>Independent security and AI projects</h3><p class="org">Self-directed</p><p>I design, build and test my own tools, from framing the problem to testing against real data: APIS, Core Defense, the MCP Security Proxy, Hudward, RightPart, ScamShield and a personal AI assistant on the Claude API.</p></div></li>
       <li class="job" style="--c:var(--c-scam)"><div class="when">Aug 2025 to Oct 2025</div><span class="node" aria-hidden="true"></span><div><h3>Linux and Enterprise Systems Trainee</h3><p class="org">SkyTech Company</p><p>Learned the Linux command line and troubleshooting on SUSE inside a real company environment, and got my first hands-on exposure to SAP Business One and SAP HANA.</p></div></li>
       <li class="job" style="--c:var(--c-mcp)"><div class="when">May 2025 to Jul 2025</div><span class="node" aria-hidden="true"></span><div><h3>ASP.NET Development Trainee</h3><p class="org">The Hope International Company</p><p>Built backend features with C#, SQL and ASP.NET Core, and practiced database operations and object-oriented design in team sprints.</p></div></li>
       <li class="job" style="--c:var(--c-animal)"><div class="when">2024 to 2025</div><span class="node" aria-hidden="true"></span><div><h3>Graduation Project Team Lead</h3><p class="org">Jordan University of Science and Technology</p><p>Led the team that built the real-time animal detection system: weekly progress reports, checking in on every teammate, and keeping the project moving toward a clear goal.</p></div></li>
@@ -1088,7 +1096,6 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
         <button type="button" data-p="mcp" aria-pressed="false" style="--c:var(--c-mcp)"><span class="gem" aria-hidden="true"></span>MCP Proxy</button>
         <button type="button" data-p="animal" aria-pressed="false" style="--c:var(--c-animal)"><span class="gem" aria-hidden="true"></span>Animal detection</button>
         <button type="button" data-p="solar" aria-pressed="false" style="--c:var(--c-solar)"><span class="gem" aria-hidden="true"></span>Solar screen</button>
-        <button type="button" data-p="phish" aria-pressed="false" style="--c:var(--c-phish)"><span class="gem" aria-hidden="true"></span>Phishing detector</button>
         <button type="button" data-p="ai" aria-pressed="false" style="--c:var(--c-ai)"><span class="gem" aria-hidden="true"></span>AI assistant</button>
       </div>
     </div>
@@ -1097,8 +1104,8 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
       <div class="skill"><h3>Security</h3><ul><li data-used="apis">IDS/IPS</li><li data-used="apis">SIEM</li><li data-used="apis mcp">Log analysis</li><li>Nmap</li><li data-used="apis mcp">MITRE ATT&amp;CK</li><li data-used="mcp">MITRE Caldera</li></ul></div>
       <div class="skill"><h3>Detection &amp; analysis</h3><ul><li data-used="apis mcp">Anomaly detection</li><li data-used="apis mcp">Behavioral baselines</li><li data-used="apis">Packet analysis</li><li>Wireshark</li><li data-used="apis">tcpdump</li></ul></div>
       <div class="skill"><h3>Cloud &amp; IoT</h3><ul><li data-used="animal">AWS IoT Core</li><li data-used="animal">Lambda</li><li data-used="animal">DynamoDB</li><li data-used="animal">MQTT</li><li data-used="animal">TLS</li><li data-used="animal">Raspberry Pi</li></ul></div>
-      <div class="skill"><h3>Programming &amp; systems</h3><ul><li data-used="apis mcp animal solar phish ai">Python</li><li data-used="apis ai">FastAPI</li><li data-used="apis ai">REST APIs</li><li data-used="solar">Bash</li><li>Linux</li><li>Git</li><li data-used="ai">SQL / SQLite</li><li>C# / ASP.NET Core</li></ul></div>
-      <div class="skill"><h3>AI / ML</h3><ul><li data-used="animal">YOLOv5</li><li data-used="phish">Text classification</li><li data-used="ai">Claude API</li><li data-used="ai">LLM tool use</li><li data-used="apis mcp">AI agent security (MCP)</li></ul></div>
+      <div class="skill"><h3>Programming &amp; systems</h3><ul><li data-used="apis mcp animal solar ai">Python</li><li data-used="apis ai">FastAPI</li><li data-used="apis ai">REST APIs</li><li data-used="solar">Bash</li><li>Linux</li><li>Git</li><li data-used="ai">SQL / SQLite</li><li>C# / ASP.NET Core</li></ul></div>
+      <div class="skill"><h3>AI / ML</h3><ul><li data-used="animal">YOLOv5</li><li>Text classification</li><li data-used="ai">Claude API</li><li data-used="ai">LLM tool use</li><li data-used="apis mcp">AI agent security (MCP)</li></ul></div>
     </div>
   </div>
 </section>
@@ -1769,71 +1776,6 @@ function sceneChat(){
 }
 
 /* =========================================================
-   SCENE: inbox (phishing detector) — three signals, real miss rate
-   ========================================================= */
-function sceneInbox(){
-  let w = 0, h = 0, off = 0;
-  const ROWS = 40, R0 = rng(41); const rows = [];
-  let np = 0;
-  // 1 in 4 phishing rows slips through, matching the measured 9/12. As in the real test, the catches come from
-  // the regex patterns plus the unverified sender; the text model rarely fires on modern AI-style phishing
-  for (let i = 0; i < ROWS; i++){
-    const ph = i % 4 === 1 || i % 9 === 6 ? 1 : 0, miss = ph && (np++ % 4 === 3) ? 1 : 0;
-    let sg = [0, 0, 0];
-    if (ph && !miss) sg = [R0() > .85 ? 1 : 0, 1, 1];
-    else if (miss) sg = [0, 0, 1];
-    rows.push({phish:ph, miss, sg, a:.3 + R0() * .4, b:.2 + R0() * .4, tok:[R0(), R0(), R0()]});
-  }
-  const SC = () => [PC.phish, PC.animal, PC.scam];
-  return {
-    resize(W, Hh){ w = W; h = Hh; },
-    step(dt){ off += dt * 22; },
-    draw(ctx, W, Hh, t){
-      const rh = Math.max(30, h / 5.2), scan = h * .45, cols = SC(), small = w < 300, tw = small ? w - 150 : w - 170;
-      ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = C.stage; ctx.fillRect(0, 0, w, h);
-      const first = Math.floor(off / rh);
-      for (let k = -1; k < Math.ceil(h / rh) + 1; k++){
-        const i = first + k, r = rows[((i % ROWS) + ROWS) % ROWS], y = k * rh - (off % rh) + h * .05;
-        if (y > h || y + rh < 0) continue;
-        const past = y + rh / 2 < scan, flagK = r.phish && !r.miss && past ? clamp((scan - (y + rh / 2)) / (rh * .8)) : 0, shift = eOut(flagK) * w * .04;
-        ctx.save(); ctx.translate(shift, 0);
-        ctx.fillStyle = rgba(C.bone, .035); ctx.fillRect(12, y + 4, w - 24, rh - 8);
-        if (flagK){ ctx.fillStyle = rgba(PC.phish, .9 * flagK); ctx.fillRect(12, y + 4, 2, rh - 8); }
-        ctx.beginPath(); ctx.arc(28, y + rh / 2, 5, 0, TAU); ctx.fillStyle = past && r.sg[2] && !r.miss ? rgba(PC.scam, .7 * flagK + .18) : rgba(C.bone, .18); ctx.fill();
-        ctx.fillStyle = rgba(C.bone, .28); ctx.fillRect(42, y + rh * .32, tw * r.a, 4);
-        ctx.fillStyle = rgba(C.bone, .14); ctx.fillRect(42, y + rh * .58, tw * r.b, 3);
-        if (past && r.phish){
-          const a = r.miss ? .35 : flagK;
-          if (r.sg[0]){ ctx.fillStyle = rgba(PC.phish, .75 * a); ctx.fillRect(42 + r.tok[0] * (tw - 30), y + rh * .32 - 2, 22, 8); }
-          if (r.sg[1]){ ctx.strokeStyle = rgba(PC.animal, .9 * a); ctx.lineWidth = 1.2; ctx.strokeRect(42 + r.tok[1] * (tw - 30), y + rh * .58 - 3, 26, 9); }
-        }
-        if (past){
-          const sx = w - (small ? 104 : 120);
-          for (let s = 0; s < 3; s++){ ctx.fillStyle = r.phish && r.sg[s] ? rgba(cols[s], r.miss ? .5 : clamp(flagK + .1)) : rgba(C.bone, .1); ctx.fillRect(sx + s * 9, y + rh / 2 - 3, 6, 6); }
-          font(ctx, small ? 8 : 9); ctx.textBaseline = "middle";
-          if (r.miss){ ctx.fillStyle = rgba(C.faint, 1); ctx.fillText("MISSED", sx + 32, y + rh / 2); }
-          else if (r.phish){ ctx.fillStyle = rgba(PC.phish, flagK); ctx.fillText("PHISHING", sx + 32, y + rh / 2); }
-          else { ctx.fillStyle = rgba(C.mute, .8); ctx.fillText("✓", sx + 32, y + rh / 2); }
-        }
-        ctx.restore();
-      }
-      ctx.globalCompositeOperation = "lighter";
-      const gr = ctx.createLinearGradient(0, scan - 14, 0, scan + 14); gr.addColorStop(0, rgba(C.lumen, 0)); gr.addColorStop(.5, rgba(C.lumen, .16)); gr.addColorStop(1, rgba(C.lumen, 0));
-      ctx.fillStyle = gr; ctx.fillRect(0, scan - 14, w, 28);
-      ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = rgba(C.lumen, .8); ctx.fillRect(0, scan, w, 1);
-      // legend: the three signals
-      const names = small ? ["ML", "REGEX", "SENDER"] : ["TEXT MODEL", "REGEX", "SENDER"];
-      font(ctx, 8); let lw = 0; for (const nm of names) lw += ctx.measureText(nm).width + 18;
-      const lx = w - lw - 10; ctx.fillStyle = rgba(C.stage, .92); ctx.fillRect(lx - 6, h - 20, lw + 10, 16);
-      let x = lx; ctx.textBaseline = "middle";
-      for (let s = 0; s < 3; s++){ ctx.fillStyle = rgba(cols[s], 1); ctx.fillRect(x, h - 15, 6, 6); ctx.fillStyle = rgba(C.mute, 1); ctx.fillText(names[s], x + 10, h - 12); x += ctx.measureText(names[s]).width + 18; }
-      grain(ctx, w, h, .035);
-    }
-  };
-}
-
-/* =========================================================
    SCENE: memory (AI assistant) — every saved fact and the last
    20 messages go into the prompt; Claude answers and, when it
    learns something worth keeping, saves it with a tool call
@@ -2094,7 +2036,7 @@ function sceneBench(){
 /* =========================================================
    STAGE ENGINE — one RAF loop for the sketches on screen and the hive
    ========================================================= */
-const FACTORIES = {trace:sceneTrace, proxy:sceneProxy, camera:sceneCamera, solar:sceneSolar, orbit:sceneOrbit, chat:sceneChat, inbox:sceneInbox, memory:sceneMemory, daily:sceneDaily, bench:sceneBench};
+const FACTORIES = {trace:sceneTrace, proxy:sceneProxy, camera:sceneCamera, solar:sceneSolar, orbit:sceneOrbit, chat:sceneChat, memory:sceneMemory, daily:sceneDaily, bench:sceneBench};
 const stages = [];
 let raf = 0, last = 0, frameAcc = 0;
 let booted = !LITE;
@@ -2168,7 +2110,7 @@ if (!ro) addEventListener("resize", () => stages.forEach(st => { sizeStage(st); 
    each project lights its own cell in its gem colour; in the hero the
    comb turns toward the pointer and any cell can be attacked.
    ========================================================= */
-const HIVE_SRC = "./hive.js?v=be5af515";
+const HIVE_SRC = "./hive.js?v=e9c9ca43";
 const stageEl = document.getElementById("stage3d"), hiveCv = document.getElementById("hive");
 const heroEl = document.getElementById("hero"), phaseEl = document.getElementById("phase"), phaseTxt = document.getElementById("phaseTxt");
 const FINE = matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -2207,7 +2149,7 @@ const STP = {hero:{pos:[5,-26,40], tgt:[0,2,0], fov:42, sx:0, sy:.42, focus:48, 
 const SPOTS = [
   {sel:".feature", key:"apis", at:[-4,-2]}, {sel:'.chap[data-world="mcp"] > .cell', key:"mcp", at:[-.9,1.6]}, {sel:'.chap[data-world="animal"] > .cell', key:"animal", at:[4.5,-2.4]},
   {sel:'.chap[data-world="solar"] > .cell', key:"solar", at:[1.8,4.4]}, {sel:'.chap[data-world="sos"] > .cell', key:"sos", at:[6.9,1.2]},
-  {sel:'.mini[data-focus="0"]', key:"scam", at:[6,6.2]}, {sel:'.mini[data-focus="1"]', key:"phish", at:[8.9,3.6]}, {sel:'.mini[data-focus="2"]', key:"ai", at:[10.4,6.8]},
+  {sel:'.mini[data-focus="0"]', key:"scam", at:[6,6.2]}, {sel:'.mini[data-focus="1"]', key:"ai", at:[10.4,6.8]},
   {sel:'.chap[data-proj="hud"] > .cell', key:"hud", at:[1.2,-1.2]}, {sel:'.chap[data-proj="rp"] > .cell', key:"rp", at:[3.6,1.8]}
 ];
 let anchors = [];   // {key, k (doc y of the centre), hold}
@@ -2354,7 +2296,7 @@ function stepHover(dt){ const s = HV.h.spots.get("hover"); if (!s) return false;
    Between two projects the honeycomb sweeps straight from one world to the next. ---------- */
 const chaps = [...document.querySelectorAll(".chap[data-world]")].map(el => ({el, key:el.dataset.world, side:el.dataset.side || "left", top:0, bot:0,
   foci:[...el.querySelectorAll("[data-focus]")].map(f => ({el:f, top:0, bot:0}))}));
-const WSPOT = {mcp:"mcp", animal:"animal", solar:"solar", sos:"sos", relay:"scam"};
+const WSPOT = {hud:"hud", mcp:"mcp", animal:"animal", solar:"solar", sos:"sos", relay:"scam"};
 const WS = {shown:"hive", from:null, to:null, p:0, dur:1.6, ox:.5, oy:.5, dive:null, arrive:{}, focus:0, focusS:0, u:{}, dt:1};
 const WL = {mod:null, built:new Set(), building:new Map(), failed:new Set()};
 function measureChaps(){ const y0 = window.scrollY || 0;
@@ -2602,11 +2544,7 @@ const EXAM = {
   chat:{c:"scam", eyebrow:"ScamShield, in development", title:"My own server relays it, my client checks it",
     legend:[[PC.scam, "<b>Blue:</b> messages travelling through my self-hosted Dendrite homeserver"], [C.lumen, "<b>Gold line:</b> the scam check running in my client"], [C.merge, "<b>White tick:</b> a clean message"], [C.auth, "<b>Red:</b> a likely scam, shown with a warning"]],
     steps:["A message is sent in a Matrix room.", "My self-hosted Dendrite homeserver relays it.", "My Node.js client receives it and checks it for scam signals: links to raw IP addresses, link shorteners and pressure words.", "Clean messages show normally; likely scams are flagged with a warning, not blocked."],
-    note:"A working prototype. Rooms are not encrypted yet. Next come end-to-end encryption, with the check staying on the device, and my phishing detector's engine in place of the starter rules."},
-  inbox:{c:"phish", eyebrow:"Phishing Detector, finished", title:"Three signals per message",
-    legend:[[PC.phish, "<b>Pink:</b> words the TF-IDF text model weighs as phishing"], [PC.animal, "<b>Green outline:</b> a regex-based behavioral pattern"], [PC.scam, "<b>Blue:</b> a sender-history signal"], [C.faint, "<b>MISSED:</b> phishing that slipped through"]],
-    steps:["Each message passes the scan line.", "The text model, the regex patterns and the sender history each add evidence.", "Messages with strong signals are flagged as phishing.", "One in four phishing messages slips through, matching my real result of 9 caught out of 12, with 0 false alarms on 12 clean messages."],
-    note:"The miss rate is shown on purpose. It's my measured result, not a perfect demo. On these modern AI-style emails the text model rarely fires: the catches come from the regex patterns and the sender signal."},
+    note:"A working prototype. Rooms are not encrypted yet. Next come end-to-end encryption, with the check staying on the device, and Hudward's detection engine in place of the starter rules."},
   memory:{c:"ai", eyebrow:"Personal AI Assistant, full-stack build", title:"Remember, answer, save",
     legend:[[C.host, "<b>Blue dots:</b> facts saved in SQLite"], [PC.ai, "<b>Green-gold:</b> every saved fact goes into the prompt, with the last 20 messages"], [C.merge, "<b>White:</b> a new fact Claude chose to save with its save_memory tool"]],
     steps:["A question arrives.", "Every saved fact and the last 20 messages go into the prompt.", "The Claude API answers, and can call a save_memory tool when it learns something worth keeping.", "The fact is stored in SQLite, so the assistant remembers it next time."],
@@ -2894,7 +2832,7 @@ valids.forEach(v => {
 /* ---------------- skills: which project uses each skill ---------------- */
 const skillGrid = document.getElementById("skillGrid"), evkey = document.getElementById("evkey");
 if (skillGrid && evkey){
-  const NAMES = {apis:"APIS", mcp:"the MCP Proxy", animal:"the animal detection system", solar:"the solar screen model", phish:"the phishing detector", ai:"the AI assistant"};
+  const NAMES = {apis:"APIS", mcp:"the MCP Proxy", animal:"the animal detection system", solar:"the solar screen model", ai:"the AI assistant"};
   const items = [...skillGrid.querySelectorAll("li[data-used]")];
   items.forEach(li => {
     const ps = li.dataset.used.split(" ");
@@ -2952,7 +2890,7 @@ copyBtn.addEventListener("click", () => {
     // the project worlds, for the film: whether one is ready, and building them all in the film's order (from the gate on)
     worldReady: key => WL.built.has(key),
     prefetchFilm(){ if (filmPF) return; filmPF = true;
-      const go = async () => { for (const k of ["mcp", "animal", "solar", "sos", "relay"]){ if (HV.dead) return; await ensureWorld(k); } };
+      const go = async () => { for (const k of ["hud", "mcp", "animal", "solar", "sos", "relay"]){ if (HV.dead) return; await ensureWorld(k); } };
       if (HV.live) go(); else addEventListener("hive-ready", go, {once:true}); },
     // the film ends at hive time t on the hero pose: the page carries on from exactly that frame
     handoff(t, fadeIn){
@@ -2967,7 +2905,7 @@ copyBtn.addEventListener("click", () => {
     pending: null};
   let filmPF = false;
   const replayBtn = document.getElementById("introReplay"), aud = document.getElementById("introAudio");
-  const load = () => { if (window.__introInit || window.__introReady || document.querySelector('script[data-intro]')) return; const sc = document.createElement("script"); sc.src = "intro.js?v=9a02bb6c"; sc.async = true; sc.dataset.intro = "1"; document.head.append(sc); };
+  const load = () => { if (window.__introInit || window.__introReady || document.querySelector('script[data-intro]')) return; const sc = document.createElement("script"); sc.src = "intro.js?v=4de6b984"; sc.async = true; sc.dataset.intro = "1"; document.head.append(sc); };
   if (replayBtn){
     const warm = () => { load(); bootHive(); if (aud && aud.preload !== "auto"){ aud.preload = "auto"; try { aud.load(); } catch (e) {} } };
     replayBtn.addEventListener("pointerenter", warm, {once:true}); replayBtn.addEventListener("focus", warm, {once:true});
