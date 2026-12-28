@@ -159,16 +159,16 @@ function prepare(h){
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--){ const j = (R0() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const Col = hex => { const n = parseInt(hex.slice(1), 16); return {r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255}; };
   const lin = c => ({r: Math.pow(c.r, 2.2) * 1.4, g: Math.pow(c.g, 2.2) * 1.4, b: Math.pow(c.b, 2.2) * 1.4});   // gem colours as light
-  const G = {apis: lin(Col(PC.apis)), hud: lin(Col(PC.hud)), mcp: lin(Col(PC.mcp)), animal: lin(Col(PC.animal)), solar: lin(Col(PC.solar)), sos: lin(Col(PC.sos)), scam: lin(Col(PC.scam)), phish: lin(Col(PC.phish)), ai: lin(Col(PC.ai))};
+  const G = {apis: lin(Col(PC.apis)), hud: lin(Col(PC.hud)), mcp: lin(Col(PC.mcp)), animal: lin(Col(PC.animal)), solar: lin(Col(PC.solar)), sos: lin(Col(PC.sos)), scam: lin(Col(PC.scam)), core: lin(Col(PC.core)), ai: lin(Col(PC.ai))};
   G.relay = G.scam;
   const c0 = near(0, 0);
   // traffic for the thesis: packets wandering cell to cell
   const walks = []; for (let k = 0; k < 14; k++){ const a = near(-12 + R0() * 18, -6 + R0() * 12), b = near(-8 + R0() * 18, -6 + R0() * 12); const w = h.walk(a, b); if (w.length > 3) walks.push(w.slice(0, 10)); }
   // the attack: from a honey cell on the left, across the comb
   const cA = near(-6.2, -2.4, c => c.kind === 1), attackPath = h.walk(cA, near(1.5, 2.6)).slice(0, 7);
-  // the alerts: 2,896 -> 603 is 79.2% fewer, drawn as 150 cells -> 31
+  // the alerts: 29,058 -> 306 is 98.9% fewer, drawn as 150 cells -> 2
   const pool = shuffle(cells.filter(c => c.u < .86).map(c => c.idx));
-  const alerts = pool.slice(0, 150), alertsKept = alerts.slice(0, 31), alertsGone = alerts.slice(31);
+  const alerts = pool.slice(0, 150), alertsKept = alerts.slice(0, 2), alertsGone = alerts.slice(2);
   const wcell = {}; for (const k in CELLAT) wcell[k] = near(CELLAT[k][0], CELLAT[k][1]);
   const creds = [[-5.4, -6.2], [-2.2, -6.6], [1.2, -6.6], [4.4, -6.1]].map(([x, y]) => near(x, y, c => c.kind !== 2));
   const T0 = top(c0);
@@ -222,7 +222,7 @@ function schedule(h){
   h.wave(P[0], TB(a0 + 2.4), {col: Bc, k: 2.8, speed: 9, width: 2.4, life: 3});
   h.set(P, TB(a0 + 3.6), {col: W, k: 6, inT: .1, dur: .32, outT: .45, inner: .2, edge: 1.7, stagger: .05});
   P.forEach((c, i) => h.seal(c, TB(a0 + 4) + i * .085, TB(SB.handoff + .4) + i * .05, false));
-  // the alerts: they flare and 79.2% of them go dark
+  // the alerts: they flare, and once both sides have to agree almost all of them go dark
   h.set(f.alertsKept, TB(SB.alerts + .05), {col: pale, k: 4.6, inT: .14, dur: TB(3.5), outT: .3, stagger: .003, edge: 1.1});
   h.set(f.alertsGone, TB(SB.alerts + .05), {col: pale, k: 4.6, inT: .14, dur: TB(1.1), outT: .42, stagger: .0028, edge: 1.1});
   // the projects' cells light in their gems: the first as the camera dives into it, the rest for the fallback shots
@@ -412,17 +412,17 @@ function buildTitles(){
   const num = (html, tIn, tOut, count, y = .34) => title(html, "num", L(.08, y, {py: .58}), tIn, tOut, {inD: .5, count: count && Object.assign({el: el => el.querySelector(".n")}, count)});
   const cap = (txt, cls, tIn, tOut, y, py) => title(txt, "cap " + cls, L(.08, y, {py}), tIn, tOut, {inD: .5});
   title('<span class="gem" style="--c:var(--ruby)" aria-hidden="true"></span>Lateral movement', "lab", L(.08, .22, {py: .52}), TB(SB.attack + .2), CUT(SB.alerts), {inD: .5});
-  num('<span class="n">96</span><small>%</small>', TB(SB.attack + 3.8), CUT(SB.alerts), {t0: TB(SB.attack + 3.8), d: TB(1.6), from: 0, to: 96, fmt: v => Math.round(v)});
-  cap("of the red team's stolen-credential logins caught", "", TB(SB.attack + 4.1), CUT(SB.alerts), .56, .74);
-  cap("166 of 173, real LANL data", "dim", TB(SB.attack + 4.7), CUT(SB.alerts), .64, .82);
-  num('<span class="n">79.2</span><small>%</small>', TB(SB.alerts + .3), CUT(SB[FIRST]) - .4, {t0: TB(SB.alerts + .3), d: TB(1.8), from: 0, to: 79.2, fmt: v => v.toFixed(1)});
-  cap("fewer false positives on LANL's real network data", "", TB(SB.alerts + .6), CUT(SB[FIRST]) - .4, .56, .74);
-  cap("2,896 alerts → 603", "dim", TB(SB.alerts + 1.2), CUT(SB[FIRST]) - .4, .64, .82);
+  num('<span class="n">359</span><small>M</small>', TB(SB.attack + 3.8), CUT(SB.alerts), {t0: TB(SB.attack + 3.8), d: TB(1.6), from: 0, to: 359, fmt: v => Math.round(v)});
+  cap("real logons scored, on every computer and every day", "", TB(SB.attack + 4.1), CUT(SB.alerts), .56, .74);
+  cap("702 of them red-team attacks, LANL data", "dim", TB(SB.attack + 4.7), CUT(SB.alerts), .64, .82);
+  num('~<span class="n">85</span><small class="tm">×</small>', TB(SB.alerts + .3), CUT(SB[FIRST]) - .4, {t0: TB(SB.alerts + .3), d: TB(1.8), from: 0, to: 85, fmt: v => Math.round(v)});
+  cap("more precise when its network and login sides agree", "", TB(SB.alerts + .6), CUT(SB[FIRST]) - .4, .56, .74);
+  cap("29,058 false alarms → 306", "dim", TB(SB.alerts + 1.2), CUT(SB[FIRST]) - .4, .64, .82);
   // the projects, each in its world
   const proj = (k, nm, sub, b0, b1, d0 = .35) => { const t0 = TB(b0) + d0, t1 = CUT(b1);
     title((k === "hud" ? APPICON : gem(k)) + nm, nm.length > 18 ? "lg long" : "lg", L(.08, .62, {py: .66}), t0, t1, {inD: .5, outD: .24});
     title(sub, "cap", L(.08, "calc(62% + clamp(38px, 4.6vw, 76px) * 1.25)", {py: "calc(66% + clamp(34px, 9vw, 56px) * 1.3)"}), t0 + .18, t1, {inD: .5, outD: .24}); };
-  proj("hud", "Hudward", "An anti-scam app, live on the Anna App Store", SB.hud, SB.mcp);
+  proj("hud", "Hudward", "A free anti-scam app in 27 languages, live on Anna", SB.hud, SB.mcp);
   proj("mcp", "MCP Security Proxy", "Every AI-agent tool call, logged in a hash-chained trail", SB.mcp, SB.animal);
   proj("animal", "Animal detection", "Night vision on an in-car Pi 5, cars within 1 km warned", SB.animal, SB.solar);
   proj("solar", "Bio-inspired solar screen", "68% less energy over a phone's office day, simulated", SB.solar, SB.sos);
