@@ -196,7 +196,7 @@ Products that need new hardware on every bench are expensive to buy and slow to 
 A pilot that never becomes a rollout, because nobody agreed what success means.
 
 - **Seen elsewhere:** Vendors often quote a high failure rate for digital transformation; the numbers are not independent, but the pattern of endless pilots is widely reported. ([Manual.to](https://manual.to/the-paper-to-digital-sop-playbook/), [Tulip](https://tulip.co/blog/why-mes-adoption-fails-at-scale/))
-- **Handled today:** Build records already count wrong parts stopped, steps completed and questions answered. Learned mix-ups and floor trails give the before and after of each fix.
+- **Handled today:** Build records already count wrong parts stopped, steps completed and questions answered. Learned mix-ups and floor trails give the before and after of each fix, and the health check gives one score to compare before and after, with a cost estimate in the company's own numbers.
 - **Still open:** Agree three numbers before the pilot starts (for example: wrong parts stopped, onboarding time for a new operator, questions answered without a supervisor) and a date to decide.
 
 ### Who is responsible when it is wrong?

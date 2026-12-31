@@ -4,6 +4,7 @@ import { listRecords } from '../store.js';
 import { submitQuery } from '../app.js';
 import { productCard } from '../components.js';
 import { fillPosters } from '../posters.js';
+import { healthBanner } from '../healthui.js';
 
 const DEMO_EXAMPLES = [
   ['C-55013', () => t('customer code')],
@@ -99,6 +100,8 @@ export default async function home({ app }) {
         <div class="prods">${devices.slice(0, 6).map((d) => productCard(app, d))}</div>
         ${devices.length > 6 ? html`<a class="btn" href="#/devices">${t('All {n} products', { n: devices.length })}</a>` : ''}
       </section>` : ''}
+
+      ${healthBanner(app.health)}
 
       <nav class="tools-grid" aria-label="${t('Start here')}">
         ${apps.map((a) => html`<a class="tool-tile" href="${a.href}"><span class="ic ${a.cls || ''}">${icon(a.icon)}</span><span>${a.label}</span>${a.badge ? html`<span class="badge" aria-label="${t('{n, plural, one {# critical issue} other {# critical issues}}', { n: a.badge })}">${a.badge}</span>` : ''}</a>`)}

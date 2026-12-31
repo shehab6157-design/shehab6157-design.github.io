@@ -10,6 +10,7 @@ import { countOf, lastAt, unsharedCount, shareMemory } from '../core/immune.js';
 import { shortDifference } from '../core/lookalike.js';
 import { sizeLabel } from '../core/dims.js';
 import { stepHref } from '../components.js';
+import { healthBanner } from '../healthui.js';
 
 export default async function auditView({ app, query, navigate }) {
   const { findings, counts } = app.audit;
@@ -38,6 +39,8 @@ export default async function auditView({ app, query, navigate }) {
         </div>
         <div class="row"><button class="btn" type="button" id="csv">${icon('download')}${t('Export CSV')}</button><button class="btn" type="button" id="print">${icon('print')}${t('Print')}</button></div>
       </div>
+
+      <div class="no-print">${healthBanner(app.health)}</div>
 
       <div class="sev-sum">
         <a class="sev critical" href="${link('critical')}" style="text-decoration:none"><div class="n">${counts.critical}</div><div class="l">${t('Critical: stop and fix')}</div></a>

@@ -13,6 +13,7 @@ import { applyItems, readiness } from '../core/companyload.js';
 import { validateLibrary } from '../core/importer.js';
 import { draftSteps } from '../core/pdfsteps.js';
 import { partHref } from '../components.js';
+import { healthBanner } from '../healthui.js';
 
 const SAMPLE = 'data/sample-company.xlsx';
 const MAX_BYTES = 40 * 1024 * 1024;
@@ -136,6 +137,7 @@ function reportHTML(app, stats) {
   return html`<section class="card load-report" id="report">
     <div class="card-head"><h2>${icon('checklist')} ${t('Loaded. Here is what was checked')}</h2></div>
     <div class="card-body stack">
+      ${healthBanner(app.health)}
       <ul class="list-plain small load-done">
         ${stats.parts.added + stats.parts.updated ? html`<li>${icon('check')} ${t('{added} parts added, {updated} updated, {codes} codes in total.', { added: stats.parts.added, updated: stats.parts.updated, codes: app.index.byCode.size })}</li>` : ''}
         ${stats.fromBom.length ? html`<li>${icon('check')} ${t('{n, plural, one {# part was taken from a BOM description: check its name and size.} other {# parts were taken from BOM descriptions: check their names and sizes.}}', { n: stats.fromBom.length })}</li>` : ''}
@@ -155,7 +157,7 @@ function reportHTML(app, stats) {
         ${ok(!r.drafts, t('No draft steps waiting.'), t('{n, plural, one {# step read from a PDF waits for an engineer to review it.} other {# steps read from PDFs wait for an engineer to review them.}}', { n: r.drafts }))}
         ${ok(!a.critical, t('The integrity check found nothing critical.'), t('The integrity check found {n, plural, one {# critical issue} other {# critical issues}}: fix them before anyone builds from these steps.', { n: a.critical }))}
       </ul>
-      <div class="row"><a class="btn primary" href="#/audit">${icon('shield')}${t('Open the integrity check')} (${a.critical + a.warning})</a>${(app.lib.devices || [])[0] ? html`<a class="btn" href="#/device/${encodeURIComponent(app.lib.devices[0].id)}">${icon('cube')}${t('Open {device}', { device: app.lib.devices[0].name })}</a>` : ''}<a class="btn" href="#/parts">${icon('parts')}${t('Parts')}</a></div>
+      <div class="row"><a class="btn primary" href="#/health">${icon('pulse')}${t('Open the health check')}</a><a class="btn" href="#/audit">${icon('shield')}${t('Open the integrity check')} (${a.critical + a.warning})</a>${(app.lib.devices || [])[0] ? html`<a class="btn" href="#/device/${encodeURIComponent(app.lib.devices[0].id)}">${icon('cube')}${t('Open {device}', { device: app.lib.devices[0].name })}</a>` : ''}<a class="btn" href="#/parts">${icon('parts')}${t('Parts')}</a></div>
       <h3>${t('Search it')}</h3>
       <form class="hero-search" id="loadSearch" role="search" autocomplete="off">${icon('search')}<input id="lq" type="search" placeholder="${t('Code, size, name or a question')}" aria-label="${t('Search any code, size or name, or ask a question')}" spellcheck="false"><button class="btn primary" type="submit">${t('Find')}</button></form>
       ${examples.length ? html`<div class="try"><span class="lbl">${t('Try:')}</span>${examples.map((q) => html`<button class="chip" type="button" data-q="${q}"><span class="code">${q}</span></button>`)}</div>` : ''}
