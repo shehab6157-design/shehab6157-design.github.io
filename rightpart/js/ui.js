@@ -101,6 +101,7 @@ const P = {
   history: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4M12 8v4l3 2"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
   bolt: '<path d="M9 3h6v4l2 2v2H7V9l2-2z"/><path d="M10 11v10M14 11v10M10 14l4-1.5M10 17l4-1.5M10 20l4-1.5"/>',
   gauge: '<path d="M3 17h18M5 17v-3M9 17v-5M13 17v-3M17 17v-5M21 17v-3"/><path d="M3 7h18"/>',
   book: '<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/>',

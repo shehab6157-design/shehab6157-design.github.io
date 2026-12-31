@@ -4,10 +4,13 @@
 import { html, th, raw, icon, toast } from '../ui.js';
 import { t, getLanguage } from '../core/i18n.js';
 import { stepText, partText } from '../core/content.js';
-import { stepParts, torqueText, otherCodes } from '../core/model.js';
-import { sizeLabel } from '../core/dims.js';
+import { stepParts, torqueText, CODE_TYPES } from '../core/model.js';
+import { sizeLabel, materialLabel } from '../core/dims.js';
+import { findLookalikes, shortDifference } from '../core/lookalike.js';
+import { CHECKS } from '../core/audit.js';
 import { drawPart } from '../draw.js';
-import { partHref, stepHref } from '../components.js';
+import { partHref, stepHref, sevIcon } from '../components.js';
+import { settings, setSetting } from '../store.js';
 import { getMemory, getSignals } from '../memory.js';
 import { mixupsAt, countOf } from '../core/immune.js';
 import { markSVG, markName } from '../core/signals.js';
@@ -25,6 +28,22 @@ export default async function show({ app, params, navigate }) {
   const pics = new Map();
   const picOf = (p) => (pics.has(p.id) ? html`<img src="${pics.get(p.id)}" alt="" draggable="false">` : raw(drawPart(p, { view: 'auto' })));
   const uniqueParts = new Set(steps.flatMap((s) => stepParts(app.index, s).filter((sp) => sp.part).map((sp) => sp.part.id)));
+  // What the integrity check found about a part at this step, in its own colours.
+  const findingsFor = (stepId, partId) => (app.audit.byStep.get(`${dev.id}/${stepId}`) || []).filter((f) => f.severity !== 'info' && f.parts.includes(partId));
+  const worstOf = (list) => (list.some((f) => f.severity === 'critical') ? 'critical' : list.length ? 'warning' : null);
+  const partFlags = () => {
+    const m = new Map();
+    if (idx < 0) return m;
+    for (const sp of stepParts(app.index, steps[idx])) {
+      if (!sp.part) continue;
+      const w = worstOf(findingsFor(steps[idx].id, sp.part.id));
+      if (w) m.set(sp.part.id, w);
+    }
+    return m;
+  };
+
+  // Set in mount(): the first-time hint, and whether the part is being shown on its own.
+  let hintOn = false, inspecting = false;
 
   const dots = () => html`<button type="button" class="dot ov" data-go="-1" aria-label="${t('The whole product')}" ${idx < 0 ? html`aria-current="step"` : ''}>${icon('cube')}</button>${steps.map((s, i) => html`<button type="button" class="dot" data-go="${i}" aria-label="${t('Step {n}: {title}', { n: i + 1, title: stepText(s, app.lib).title })}" ${i === idx ? html`aria-current="step"` : ''}>${i + 1}</button>`)}`;
 
@@ -32,9 +51,12 @@ export default async function show({ app, params, navigate }) {
     const p = sp.part;
     const mark = signals.marks.get(p.id);
     const learned = mixupsAt(memory, dev.id, step.id, p.id).length;
-    return html`<button type="button" class="sp-part ${learned ? 'learned' : ''}" data-part="${p.id}" aria-label="${t('{qty} × {name}', { qty: sp.qty, name: partText(p, app.lib).name })}">
-      <span class="pic">${picOf(p)}${mark ? raw(`<span class="mk">${markSVG(mark, { size: 18 })}</span>`) : ''}</span>
-      <span class="q" dir="ltr">${qty(sp.qty)}</span>
+    const sev = worstOf(findingsFor(step.id, p.id));
+    const size = sizeLabel(p);
+    return html`<button type="button" class="sp-part ${learned ? 'learned' : ''} ${sev || ''}" data-part="${p.id}" aria-label="${t('{qty} × {name}', { qty: sp.qty, name: partText(p, app.lib).name })}, ${p.id}${size ? `, ${size}` : ''}">
+      <span class="pic">${picOf(p)}${mark ? raw(`<span class="mk">${markSVG(mark, { size: 18 })}</span>`) : ''}${sev ? html`<span class="fl ${sev}">${sevIcon(sev)}</span>` : ''}</span>
+      <span class="sp-line"><span class="q" dir="ltr">${qty(sp.qty)}</span><span class="pcode" dir="ltr">${p.id}</span></span>
+      ${size ? html`<span class="psize" dir="ltr">${size}</span>` : ''}
       ${torqueText(sp.torque) ? html`<span class="tq" dir="ltr">${torqueText(sp.torque)}</span>` : ''}
     </button>`;
   };
@@ -59,6 +81,7 @@ export default async function show({ app, params, navigate }) {
       <div class="sp-head"><span class="sp-num">${idx + 1}</span><h2 dir="auto">${txt.title}</h2><button type="button" class="sbtn" id="sInfo" aria-label="${t('More about this step')}">${icon('info')}</button></div>
       ${danger.map((w) => html`<button type="button" class="sp-warn" data-info>${icon('stop')}<span dir="auto">${w.text}</span></button>`)}
       ${learned ? html`<button type="button" class="sp-learn" data-part="${learned.expected}">${icon('antibody')}<span>${th('{part} was picked here by mistake {n, plural, one {once} other {# times}}.', { part: html`<b dir="ltr">${sizeLabel(app.index.parts.get(learned.taken)) || learned.taken}</b>`, n: countOf(learned) })}</span></button>` : ''}
+      ${hintOn ? html`<button type="button" class="sp-hint" id="sHint">${icon('hand')}<span>${t('Tap a part to see it up close')}</span>${icon('x')}</button>` : ''}
       <div class="sp-parts">${sps.map((sp) => partChip(sp, step))}</div>
       <div class="sp-nav">
         <button type="button" class="btn round" id="sPrev" aria-label="${t('Back')}">${icon(rtl() ? 'chevronRight' : 'chevronLeft')}</button>
@@ -68,32 +91,66 @@ export default async function show({ app, params, navigate }) {
     </div>`;
   };
 
+  /** Every code the part goes by, each with its kind: what a bin, bag or drawing may actually read. */
+  const allCodes = (p) => [{ type: 'internal', code: p.id, primary: true }, ...(p.aliases || [])];
+  const facts = (p, sp) => {
+    const tq = torqueText(sp?.torque || p.torque);
+    const mark = signals.marks.get(p.id);
+    return html`<div class="pc-facts">
+      <b class="code" dir="ltr">${p.id}</b>
+      ${sizeLabel(p) ? html`<span class="code" dir="ltr">${sizeLabel(p)}</span>` : ''}
+      ${sp ? html`<span class="chip" dir="ltr">${qty(sp.qty)}</span>` : ''}
+      ${tq ? html`<span class="chip" dir="ltr">${tq}</span>` : ''}
+      ${p.spec?.material ? html`<span class="chip">${materialLabel(p.spec.material)}</span>` : ''}
+      ${mark ? html`<span class="chip">${raw(markSVG(mark, { size: 16 }))}${markName(mark, t)}</span>` : ''}
+    </div>`;
+  };
+
   const partPanel = (p, sp) => {
     const pt = partText(p, app.lib);
-    const mark = signals.marks.get(p.id);
-    const codes = otherCodes(p).slice(0, 3);
-    const more = pt.function || pt.why || pt.ifWrong || p.tool;
+    const codes = allCodes(p);
+    const fs = idx >= 0 ? findingsFor(steps[idx].id, p.id) : [];
     return html`<div class="sp-partcard">
       <div class="sp-head"><button type="button" class="sbtn" id="sUnfocus" aria-label="${idx < 0 ? t('Back') : t('Back to the step')}">${icon(rtl() ? 'chevronRight' : 'chevronLeft')}</button><h2 dir="auto">${pt.name}</h2></div>
+      ${fs.map((f) => html`<div class="sp-warn ${f.severity}">${sevIcon(f.severity)}<span dir="auto"><b>${CHECKS[f.check]?.label || f.check}.</b> ${f.title}</span></div>`)}
       <div class="pc-main">
         <div class="pic big">${picOf(p)}</div>
-        <div class="pc-facts">
-          <b class="code">${p.id}</b>
-          ${sizeLabel(p) ? html`<span class="code">${sizeLabel(p)}</span>` : ''}
-          ${sp ? html`<span class="chip" dir="ltr">${qty(sp.qty)}</span>` : ''}
-          ${torqueText(sp?.torque || p.torque) ? html`<span class="chip" dir="ltr">${torqueText(sp?.torque || p.torque)}</span>` : ''}
-          ${mark ? html`<span class="chip">${raw(markSVG(mark, { size: 16 }))}${markName(mark, t)}</span>` : ''}
-        </div>
+        ${facts(p, sp)}
       </div>
-      ${more ? html`<details class="pc-more"><summary>${icon('info')}${t('More details')}</summary>
-        ${pt.function ? html`<p><b>${t('What it does.')}</b> <span dir="auto">${pt.function}</span></p>` : ''}
-        ${pt.why ? html`<p><b>${t('Why this one.')}</b> <span dir="auto">${pt.why}</span></p>` : ''}
-        ${pt.ifWrong ? html`<p class="bad"><b>${t("If it's wrong.")}</b> <span dir="auto">${pt.ifWrong}</span></p>` : ''}
-        ${p.tool ? html`<p><b>${t('Tool.')}</b> <span dir="auto">${p.tool}</span></p>` : ''}
-        ${codes.length ? html`<p class="small">${t('Bin or bag may read:')} ${codes.map((a, i) => html`${i ? ', ' : ''}<span class="code">${a.code}</span>`)}</p>` : ''}
-      </details>` : ''}
-      <div class="sp-nav"><a class="btn" href="${partHref(p.id)}">${icon('parts')}${t('Part page')}</a><button type="button" class="btn primary grow" id="sUnfocus2">${idx < 0 ? t('Back') : t('Back to the step')}</button></div>
+      <div class="pc-codes">
+        <h3>${t('The bin may read')}</h3>
+        <ul>${codes.map((a) => html`<li><span class="code" dir="ltr">${a.code}</span><span class="k">${CODE_TYPES[a.type] || a.type}${a.source ? html` · <span dir="auto">${a.source}</span>` : ''}</span></li>`)}</ul>
+      </div>
+      <button type="button" class="btn block" id="sAlone" aria-pressed="${inspecting ? 'true' : 'false'}">${icon('ruler')}${inspecting ? t('Back to its place') : t('See it alone')}</button>
+      <button type="button" class="btn block primary" id="sMore">${icon('info')}${t('More details')}${icon(rtl() ? 'chevronLeft' : 'chevronRight')}</button>
+      <div class="sp-nav"><a class="btn sm ghost" href="${partHref(p.id)}">${icon('parts')}${t('Part page')}</a><button type="button" class="btn grow" id="sUnfocus2">${idx < 0 ? t('Back') : t('Back to the step')}</button></div>
     </div>`;
+  };
+
+  /** The details, opened in place over the guide: never a page away from the bench. */
+  const partSheet = (p, sp) => {
+    const pt = partText(p, app.lib);
+    const tq = torqueText(sp?.torque || p.torque);
+    const twins = findLookalikes(app.index.partList, p, { limit: 3 }).filter((l) => !l.duplicate);
+    const fs = idx >= 0 ? findingsFor(steps[idx].id, p.id) : [];
+    const cell = (q, diff) => html`<div class="twin ${diff ? '' : 'me'}">
+      <span class="pic">${picOf(q)}</span>
+      <b class="code" dir="ltr">${q.id}</b>
+      ${sizeLabel(q) ? html`<span class="code" dir="ltr">${sizeLabel(q)}</span>` : ''}
+      <span class="diff" dir="auto">${diff || t('this one')}</span>
+    </div>`;
+    return html`<div class="sh-head"><h3 dir="auto">${pt.name}</h3><button type="button" class="sbtn" data-close aria-label="${t('Close')}">${icon('x')}</button></div>
+      <div class="sh-body">
+        <div class="pc-main"><div class="pic big">${picOf(p)}</div>${facts(p, sp)}</div>
+        ${fs.map((f) => html`<div class="warnbox ${f.severity === 'critical' ? 'warning' : 'caution'}">${sevIcon(f.severity)}<span dir="auto"><b>${CHECKS[f.check]?.label || f.check}.</b> ${f.title}</span></div>`)}
+        ${pt.function ? html`<h4>${t('What it does')}</h4><p dir="auto">${pt.function}</p>` : ''}
+        ${pt.why ? html`<h4>${t('Why this one')}</h4><p dir="auto">${pt.why}</p>` : ''}
+        ${pt.ifWrong ? html`<h4>${t('If it is the wrong one')}</h4><p class="bad" dir="auto">${pt.ifWrong}</p>` : ''}
+        ${p.tool || tq ? html`<h4>${t('Tool and torque')}</h4><div class="row">${p.tool ? html`<span class="chip" dir="auto">${icon('wrench')}${p.tool}</span>` : ''}${tq ? html`<span class="chip" dir="ltr">${icon('gauge')}${tq}</span>` : ''}</div>` : ''}
+        ${twins.length ? html`<h4>${t('Easy to mix up with')}</h4>
+          <div class="pc-twins">${cell(p, '')}${twins.map((l) => cell(l.part, shortDifference(p, l.part)))}</div>` : ''}
+        <div class="row" style="margin-top:6px"><a class="btn sm" href="${partHref(p.id)}">${icon('parts')}${t('Part page')}</a></div>
+      </div>`;
   };
 
   const infoSheet = () => {
@@ -122,6 +179,12 @@ export default async function show({ app, params, navigate }) {
         <a class="sbtn" id="sBuild" href="${stepHref(dev.id, steps[Math.max(0, idx)]?.id || '', 'build')}" aria-label="${t('Build mode: scan each bin')}">${icon('scan')}</a>
       </div>
       <nav class="s-dots" id="sDots" aria-label="${t('Steps')}">${dots()}</nav>
+      <div class="s-tools" id="sTools" hidden role="group" aria-label="${t('View')}">
+        <button type="button" class="sbtn" data-zoom="in" aria-label="${t('Zoom in')}" title="${t('Zoom in')}">${icon('plus')}</button>
+        <button type="button" class="sbtn" data-zoom="out" aria-label="${t('Zoom out')}" title="${t('Zoom out')}">${icon('minus')}</button>
+        <button type="button" class="sbtn" data-zoom="reset" aria-label="${t('Reset view')}" title="${t('Reset view')}">${icon('reset')}</button>
+        <button type="button" class="sbtn" id="sCodes" aria-pressed="false" aria-label="${t('Show codes')}" title="${t('Show codes')}">${icon('tag')}</button>
+      </div>
       <div class="s-panel" id="sPanel"></div>
       <div class="s-sheet" id="sSheet" hidden role="dialog" aria-label="${t('More about this step')}"></div>
     </div>`,
@@ -129,6 +192,10 @@ export default async function show({ app, params, navigate }) {
       document.body.classList.add('immersive');
       const panel = root.querySelector('#sPanel'), sheet = root.querySelector('#sSheet'), dotsEl = root.querySelector('#sDots');
       let viewer = null, focusedPart = null, exploded = false, ro = null;
+      hintOn = !settings().tapHintSeen;
+      inspecting = false;
+      let codeTags = false;
+      const dismissHint = () => { if (!hintOn) return; hintOn = false; setSetting('tapHintSeen', true); };
 
       const s3d = root.querySelector('#s3d');
       const insets = () => {
@@ -137,10 +204,12 @@ export default async function show({ app, params, navigate }) {
       };
       const fitPanels = (refit) => { if (viewer) viewer.setInsets(...insets(), { refit }); };
       const closeSheet = () => { sheet.hidden = true; sheet.innerHTML = ''; };
-      const openSheet = () => { sheet.innerHTML = String(infoSheet()); sheet.hidden = false; sheet.querySelector('[data-close]')?.focus(); };
+      const openSheet = (body) => { sheet.innerHTML = String(body); sheet.hidden = false; sheet.scrollTop = 0; sheet.querySelector('[data-close]')?.focus(); };
       const paint = () => {
         focusedPart = null;
+        inspecting = false;
         panel.innerHTML = String(idx < 0 ? overviewPanel() : stepPanel());
+        viewer?.setFlags(partFlags());
         dotsEl.innerHTML = String(dots());
         dotsEl.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
         root.querySelector('#sCount').textContent = idx < 0 ? '' : t('{n} of {total}', { n: idx + 1, total: steps.length });
@@ -162,13 +231,30 @@ export default async function show({ app, params, navigate }) {
         if (!p) return;
         const sp = idx >= 0 ? stepParts(app.index, steps[idx]).find((x) => x.part?.id === id) : null;
         focusedPart = id;
+        inspecting = false;
+        dismissHint();
         app.context = { ...app.context, partId: id };
         closeSheet();
         panel.innerHTML = String(partPanel(p, sp));
         fitPanels(false);
         if (viewer && !viewer.focus(id)) toast(t('This part is not in the 3D model.'), '', 2500);
       };
-      const unfocus = () => { if (!focusedPart) return; app.context = { ...app.context, partId: null }; paint(); fitPanels(false); viewer?.clearFocus(); };
+      const repaintPart = () => {
+        const p = app.index.parts.get(focusedPart);
+        if (!p) return;
+        const sp = idx >= 0 ? stepParts(app.index, steps[idx]).find((x) => x.part?.id === focusedPart) : null;
+        panel.innerHTML = String(partPanel(p, sp));
+        fitPanels(false);
+      };
+      /** The part on its own with its dimensions, or back to it in its place. */
+      const toggleAlone = () => {
+        if (!viewer || !focusedPart) return;
+        if (inspecting) { viewer.endInspect(); inspecting = false; }
+        else if (viewer.inspect(focusedPart)) inspecting = true;
+        else { toast(t('This part is not in the 3D model.'), '', 2500); return; }
+        repaintPart();
+      };
+      const unfocus = () => { if (!focusedPart) return; inspecting = false; app.context = { ...app.context, partId: null }; paint(); fitPanels(false); viewer?.clearFocus(); };
 
       panel.addEventListener('click', (e) => {
         const b = e.target.closest('button, a');
@@ -177,12 +263,27 @@ export default async function show({ app, params, navigate }) {
         else if (b.id === 'sNext') { if (idx >= steps.length - 1) { toast(t('All steps done.'), 'ok'); go(-1); } else go(idx + 1); }
         else if (b.id === 'sPrev') go(idx - 1);
         else if (b.id === 'sReplay') viewer?.play();
-        else if (b.id === 'sInfo' || b.hasAttribute('data-info')) openSheet();
+        else if (b.id === 'sInfo' || b.hasAttribute('data-info')) openSheet(infoSheet());
+        else if (b.id === 'sHint') { dismissHint(); paint(); fitPanels(true); }
+        else if (b.id === 'sAlone') toggleAlone();
+        else if (b.id === 'sMore') {
+          const p = app.index.parts.get(focusedPart);
+          if (p) openSheet(partSheet(p, idx >= 0 ? stepParts(app.index, steps[idx]).find((x) => x.part?.id === focusedPart) : null));
+        }
         else if (b.id === 'sExplode') { exploded = !exploded; b.setAttribute('aria-pressed', String(exploded)); viewer?.setExploded(exploded); }
         else if (b.id === 'sUnfocus' || b.id === 'sUnfocus2') unfocus();
-        else if (b.dataset.part) focusPart(b.dataset.part);
+        else if (b.dataset.part) { dismissHint(); focusPart(b.dataset.part); }
       });
       dotsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(+b.dataset.go); });
+      const tools = root.querySelector('#sTools');
+      tools.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b || !viewer) return;
+        if (b.dataset.zoom === 'in') viewer.zoomBy(0.72);
+        else if (b.dataset.zoom === 'out') viewer.zoomBy(1 / 0.72);
+        else if (b.dataset.zoom === 'reset') { if (focusedPart) unfocus(); else viewer.resetView(); }
+        else if (b.id === 'sCodes') { codeTags = !codeTags; b.setAttribute('aria-pressed', String(codeTags)); viewer.setCodeTags(codeTags); }
+      });
       root.querySelector('#sAsk').addEventListener('click', async () => { const { openAskPanel } = await import('../askpanel.js'); openAskPanel({ app, navigate }); });
       sheet.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
 
@@ -198,7 +299,7 @@ export default async function show({ app, params, navigate }) {
       });
       const onKey = (e) => {
         if (e.target.closest('input, textarea, select')) return;
-        if (e.key === 'Escape') { if (!sheet.hidden) closeSheet(); else unfocus(); return; }
+        if (e.key === 'Escape') { if (!sheet.hidden) closeSheet(); else if (inspecting) toggleAlone(); else unfocus(); return; }
         const next = rtl() ? 'ArrowLeft' : 'ArrowRight', back = rtl() ? 'ArrowRight' : 'ArrowLeft';
         if (e.key === next && idx < steps.length - 1) go(idx + 1);
         if (e.key === back && idx > -1) go(idx - 1);
@@ -216,6 +317,8 @@ export default async function show({ app, params, navigate }) {
           try { for (const [id, url] of viewer.thumbnails()) pics.set(id, url); } catch { /* drawings stay */ }
           if (pics.size && idx >= 0 && !focusedPart) paint();
           if (idx >= 0) viewer.setStep(steps[idx].id, { instantCamera: true });
+          viewer.setFlags(partFlags());
+          tools.hidden = false;
           // The panel grows and shrinks (warnings, "More details"): keep the model in the space above it.
           ro = new ResizeObserver(() => fitPanels(true));
           ro.observe(panel);

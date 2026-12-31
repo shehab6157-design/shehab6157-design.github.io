@@ -4,7 +4,7 @@
 
 import * as T from '../vendor/three/three.bundle.js';
 import { t } from './core/i18n.js';
-import { headDims, nutDims, washerDims, MATERIALS, sizeLabel } from './core/dims.js';
+import { headDims, nutDims, washerDims, MATERIALS, sizeLabel, HEADS } from './core/dims.js';
 import { resolveCode } from './core/model.js';
 
 const UP = new T.Vector3(0, 1, 0);
@@ -550,7 +550,7 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   const controls = new T.OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.09;
-  controls.minDistance = 30;
+  controls.minDistance = 12; // close enough to read one screw
   controls.maxDistance = 1400;
   controls.screenSpacePanning = true;
 
@@ -710,7 +710,149 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       return { el, center, entry: e };
     });
   };
+  // ---------- Code tags, instance rings, leader lines and dimensions ----------
+  // One layer over the canvas: a tag carries a part's code and size, a ring marks another place of
+  // the same part, a leader line joins the two, and dimension lines annotate a part on its own.
+  const over = document.createElement('div');
+  over.className = 'vover';
+  over.setAttribute('aria-hidden', 'true');
+  const lead = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  lead.setAttribute('class', 'vlead');
+  over.append(lead);
+  container.append(over);
+  let tags = [];      // { el, anchor: Vector3, leader: boolean }
+  let rings = [];     // { el, anchor: Vector3 }
+  let dimLines = [];  // { el, a: Vector3, b: Vector3 }
+  let codeTags = false;
+  let leadWas = '';
+  let flags = new Map(); // partId -> 'critical' | 'warning': the integrity check's own colours
+
+  const clearOverlay = () => {
+    for (const x of [...tags, ...rings, ...dimLines]) x.el.remove();
+    tags = []; rings = []; dimLines = [];
+    lead.replaceChildren();
+    leadWas = '';
+  };
+  const sevClass = (partId) => { const s = flags.get(partId); return s === 'critical' ? ' bad' : s === 'warning' ? ' warn' : ''; };
+  const makeTag = (part, anchor, { leader = false, count = '' } = {}) => {
+    const el = document.createElement('div');
+    el.className = `vtag${sevClass(part.id)}${leader ? ' led' : ''}`;
+    const b = document.createElement('b'); b.dir = 'ltr'; b.textContent = part.id; el.append(b);
+    const size = sizeLabel(part);
+    if (size) { const s = document.createElement('span'); s.dir = 'ltr'; s.textContent = size; el.append(s); }
+    if (count) { const c = document.createElement('em'); c.textContent = count; el.append(c); }
+    over.append(el);
+    tags.push({ el, anchor, leader });
+  };
+  const makeRing = (anchor, count, partId) => {
+    const el = document.createElement('div');
+    el.className = `vring${sevClass(partId)}`;
+    el.textContent = count;
+    over.append(el);
+    rings.push({ el, anchor });
+  };
+  /** The point a group's tag points at: the middle of a run of fasteners, or the object's own spot. */
+  const anchorOf = (e) => {
+    const c = new T.Vector3();
+    if (e.obj.kind === 'fastener') {
+      e.obj.at.forEach((a) => c.add(new T.Vector3(...a)));
+      c.multiplyScalar(1 / e.obj.at.length).addScaledVector(new T.Vector3(...e.obj.dir).normalize(), -8);
+    } else if (e.obj.pos) c.set(...e.obj.pos);
+    else if (e.obj.points) c.set(...e.obj.points[Math.floor(e.obj.points.length / 2)]);
+    return c;
+  };
+  const centreOf = (node) => new T.Box3().setFromObject(node).getCenter(new T.Vector3());
+
+  /** Dimension lines for one part, from its own record. A value the record does not carry is left out. */
+  const buildDims = (part, node) => {
+    const sp = part.spec || {};
+    const mm = (v) => t('{n} mm', { n: v });
+    const line = (a, b, label) => {
+      if (!label) return;
+      const el = document.createElement('div');
+      el.className = 'vdim';
+      el.dir = 'auto';
+      el.textContent = label;
+      over.append(el);
+      dimLines.push({ el, a, b });
+    };
+    const at = (x, y, z = 0) => new T.Vector3(x, y, z).applyMatrix4(node.matrixWorld);
+    const d = sp.d;
+    const thread = sp.thread || (d != null ? `M${d}` : '');
+    const across = (y) => (d == null ? null : line(at(-d / 2, y), at(d / 2, y), thread));
+    if (part.category === 'screw') {
+      if (sp.length != null) line(at(0, 0), at(0, -sp.length), sp.lengthLabel || mm(sp.length));
+      across(-Math.min(sp.length || 6, 6) * 0.7);
+      // The head is named, not measured: its height comes from the standard, not from the record.
+      if (sp.head) line(at(0, headDims(sp.head, d || 3).k), at(0, 0), [HEADS[sp.head]?.label, sp.driveSize].filter(Boolean).join(' · '));
+    } else if (part.category === 'nut') {
+      if (sp.m != null) line(at(0, 0), at(0, sp.m), mm(sp.m));
+      across((sp.m ?? 2) / 2);
+    } else if (part.category === 'washer') {
+      if (sp.t != null) line(at(0, 0), at(0, sp.t), mm(sp.t));
+      if (sp.od != null) line(at(-sp.od / 2, (sp.t ?? 1) / 2), at(sp.od / 2, (sp.t ?? 1) / 2), mm(sp.od));
+    } else if (part.category === 'standoff') {
+      if (sp.length != null) line(at(0, 0), at(0, sp.length), mm(sp.length));
+      across((sp.length ?? 10) / 2);
+      if (sp.maleLength != null && sp.gender !== 'F-F') line(at(0, -sp.maleLength), at(0, 0), mm(sp.maleLength));
+    }
+  };
+
   const v = new T.Vector3();
+  /** Where a world point lands on screen, and whether it is in front of the camera. */
+  const toScreen = (p, w, h) => { v.copy(p).project(camera); return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, on: v.z <= 1 }; };
+  const placeOverlay = () => {
+    const w = container.clientWidth, h = container.clientHeight;
+    if (!w || !h) return;
+    lead.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    const draw = [];
+    const r = (n) => Math.round(n * 10) / 10;
+    for (const ring of rings) {
+      const s = toScreen(ring.anchor, w, h);
+      ring.el.style.display = s.on ? '' : 'none';
+      if (!s.on) continue;
+      ring.el.style.left = `${r(s.x)}px`;
+      ring.el.style.top = `${r(s.y)}px`;
+    }
+    for (const tag of tags) {
+      const s = toScreen(tag.anchor, w, h);
+      tag.el.style.display = s.on ? '' : 'none';
+      if (!s.on) continue;
+      // A leader tag stands clear of the part so the line between them can be seen.
+      const away = tag.leader ? 58 : 0;
+      const side = document.documentElement.dir === 'rtl' ? -1 : 1;
+      const tx = Math.max(10, Math.min(w - 10, s.x + away * side));
+      const ty = Math.max(insets.top + 10, Math.min(h - insets.bottom - 10, s.y - away));
+      tag.el.style.left = `${r(tx)}px`;
+      tag.el.style.top = `${r(ty)}px`;
+      if (tag.leader) draw.push(`<path d="M${r(s.x)} ${r(s.y)}L${r(tx)} ${r(ty)}" class="ld"/><circle cx="${r(s.x)}" cy="${r(s.y)}" r="4" class="ldot"/>`);
+    }
+    if (dimLines.length) {
+      let cx = 0, cy = 0, n = 0;
+      for (const dm of dimLines) { const a = toScreen(dm.a, w, h), b = toScreen(dm.b, w, h); if (a.on && b.on) { cx += a.x + b.x; cy += a.y + b.y; n += 2; } }
+      if (n) { cx /= n; cy /= n; }
+      for (const dm of dimLines) {
+        const a = toScreen(dm.a, w, h), b = toScreen(dm.b, w, h);
+        dm.el.style.display = a.on && b.on ? '' : 'none';
+        if (!a.on || !b.on) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+        let nx = -dy / len, ny = dx / len;
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        if ((mx + nx - cx) ** 2 + (my + ny - cy) ** 2 < (mx - nx - cx) ** 2 + (my - ny - cy) ** 2) { nx = -nx; ny = -ny; }
+        const off = 34;
+        const a2 = { x: a.x + nx * off, y: a.y + ny * off }, b2 = { x: b.x + nx * off, y: b.y + ny * off };
+        const tick = 5;
+        draw.push(`<path d="M${r(a.x + nx * 6)} ${r(a.y + ny * 6)}L${r(a2.x + nx * 7)} ${r(a2.y + ny * 7)}M${r(b.x + nx * 6)} ${r(b.y + ny * 6)}L${r(b2.x + nx * 7)} ${r(b2.y + ny * 7)}" class="dx"/>`);
+        draw.push(`<path d="M${r(a2.x)} ${r(a2.y)}L${r(b2.x)} ${r(b2.y)}M${r(a2.x - nx * tick)} ${r(a2.y - ny * tick)}L${r(a2.x + nx * tick)} ${r(a2.y + ny * tick)}M${r(b2.x - nx * tick)} ${r(b2.y - ny * tick)}L${r(b2.x + nx * tick)} ${r(b2.y + ny * tick)}" class="dl"/>`);
+        dm.el.style.left = `${r((a2.x + b2.x) / 2 + nx * 13)}px`;
+        dm.el.style.top = `${r((a2.y + b2.y) / 2 + ny * 13)}px`;
+      }
+    }
+    // Only touch the DOM when the drawing actually changed: this runs on every rendered frame.
+    const svg = draw.join('');
+    if (svg !== leadWas) { lead.innerHTML = svg; leadWas = svg; }
+  };
+
   const placeLabels = () => {
     const w = container.clientWidth, h = container.clientHeight;
     const placed = [];
@@ -740,6 +882,8 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   let current = mode === 'overview' ? Infinity : 0;
   let focused = null; // entries shown alone, close up
   let focusPred = null;
+  let focusNode = null; // the one instance the camera flew to
+  let inspecting = null; // partId shown on its own with its dimensions
   let holdLabels = false;
   let playTimer = 0;
   let fade = null; // { t0, entries }: the step's highlight fading out after the parts have landed
@@ -779,8 +923,31 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       wm.transparent = xr; wm.opacity = xr ? 0.2 : 1; wm.depthWrite = !xr; wm.needsUpdate = true;
     }
     setLabels(current === Infinity ? [] : groups.filter((e) => e.stepIdx === current));
+    rebuildOverlay();
     dirty = true;
   };
+
+  /** Tags for the step's parts, or, once a part is picked, that part's tag, rings and leader line. */
+  function rebuildOverlay() {
+    if (inspecting) return; // the dimension lines own the layer
+    clearOverlay();
+    if (focused) {
+      const part = focused.find((e) => e.part)?.part;
+      const nodes = focused.flatMap((e) => e.nodes);
+      if (!part) return;
+      root.updateMatrixWorld(true);
+      nodes.forEach((node, i) => {
+        const count = nodes.length > 1 ? t('{k} of {n}', { k: i + 1, n: nodes.length }) : '';
+        if (node === focusNode || nodes.length === 1) makeTag(part, centreOf(node), { leader: true, count });
+        else makeRing(centreOf(node), count, part.id);
+      });
+      return;
+    }
+    if (!codeTags) return;
+    const list = (current === Infinity ? groups : groups.filter((e) => e.stepIdx === current))
+      .filter((e) => e.part && (e.base || e.stepIdx <= current || current === Infinity));
+    for (const e of list) makeTag(e.part, anchorOf(e));
+  }
 
   // ---------- Framing ----------
   // The page may cover the top and bottom of the view with its own panels: the model is framed in what is left.
@@ -913,7 +1080,7 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       dirty = true;
     }
     if (current === Infinity && !exploded && !reduce) for (const e of groups) if (e.blades) { e.blades.rotation.z -= 0.22; dirty = true; }
-    if (dirty) { renderer.render(scene, camera); placeLabels(); dirty = false; }
+    if (dirty) { renderer.render(scene, camera); placeLabels(); placeOverlay(); dirty = false; }
   };
 
   const resize = () => {
@@ -960,10 +1127,20 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   };
   let down = null;
   let hoverT = 0;
+  let lastTap = { t: 0, x: 0, y: 0 };
   canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
   canvas.addEventListener('pointerup', (e) => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { down = null; return; }
     down = null;
+    // Two taps in the same spot zoom in; the second one is not a pick.
+    const now = performance.now();
+    if (now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 28) {
+      lastTap = { t: 0, x: 0, y: 0 };
+      showTip(null);
+      api.zoomBy(0.62);
+      return;
+    }
+    lastTap = { t: now, x: e.clientX, y: e.clientY };
     const p = pick(e);
     showTip(p);
     if (p?.entry.part) onPick?.(p.entry.part, p.entry);
@@ -985,11 +1162,17 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   };
   document.addEventListener('visibilitychange', onVis);
 
-  /** Show one part close up: the camera flies to it and everything else turns to glass. */
+  /**
+   * Show one part close up: the camera flies to one instance of it, in its place, and stops when
+   * that one fills about a third of the view. Everything else turns to glass; the other places of
+   * the same part keep a ring and a count.
+   */
   const focusOn = (pred) => {
     const shown = (e) => e.base || e.stepIdx <= current;
     const list = groups.filter((e) => shown(e) && pred(e));
     if (!list.length) return false;
+    inspecting = null;
+    ground.visible = true;
     anim = null;
     fade = null;
     holdLabels = false;
@@ -1004,9 +1187,43 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
     focusPred = pred;
     spin(false);
     root.updateMatrixWorld(true);
-    const dir = camera.position.clone().sub(controls.target).normalize();
-    const { center, dist } = fitPoints(cornersOf(list.flatMap((e) => e.nodes)), dir, camera, { frac: visFrac(), margin: 1.7, minR: 12 });
-    flyTo({ pos: center.clone().addScaledVector(dir, clampDist(dist)).toArray(), target: center.toArray() });
+    // The instance nearest the camera: the one the worker is looking at.
+    const nodes = list.flatMap((e) => e.nodes);
+    focusNode = nodes.reduce((best, n) => (centreOf(n).distanceTo(camera.position) < centreOf(best).distanceTo(camera.position) ? n : best), nodes[0]);
+    // margin 3: the part fills about a third of what the panels leave visible.
+    const { center, dist } = fitPoints(cornersOf([focusNode]), dir0(), camera, { frac: visFrac(), margin: 3, minR: 3 });
+    flyTo({ pos: center.clone().addScaledVector(dir0(), clampDist(dist)).toArray(), target: center.toArray() });
+    rebuildOverlay();
+    dirty = true;
+    return true;
+  };
+  const dir0 = () => camera.position.clone().sub(controls.target).normalize();
+
+  /** The part on its own, large and turning slowly, with the dimensions its record carries. */
+  const inspectOn = (partId) => {
+    const list = groups.filter((e) => e.part?.id === partId);
+    const node = list[0]?.nodes[0];
+    if (!node) return false;
+    anim = null;
+    fade = null;
+    holdLabels = false;
+    for (const it of items) { it.node.position.copy(it.final.pos); it.node.quaternion.copy(it.final.quat); }
+    for (const e of groups) { for (const n of e.nodes) n.visible = false; ghostOn(e, false); highlightOn(e, false); }
+    node.visible = true;
+    ground.visible = false;
+    focused = list;
+    focusPred = null;
+    focusNode = node;
+    inspecting = partId;
+    setLabels([]);
+    clearOverlay();
+    root.updateMatrixWorld(true);
+    const { center, dist } = fitPoints(cornersOf([node]), dir0(), camera, { frac: visFrac(), margin: 1.35, minR: 2 });
+    flyTo({ pos: center.clone().addScaledVector(dir0(), clampDist(dist)).toArray(), target: center.toArray() });
+    buildDims(list[0].part, node);
+    // Turning slowly shows every face; with "reduce motion" it simply stands still.
+    controls.autoRotate = !reduce;
+    controls.autoRotateSpeed = 0.55;
     dirty = true;
     return true;
   };
@@ -1016,17 +1233,45 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   spin(autoRotate);
   raf = requestAnimationFrame(tick);
 
-  return {
+  const api = {
     /** Fly to a part (by id) or a scene object (by its id) and show it alone. */
     focus(partId) { return focusOn((e) => e.part?.id === partId || e.obj.id === partId); },
     clearFocus() {
       if (!focused) return;
       focusPred = null;
+      focusNode = null;
+      inspecting = null;
+      ground.visible = true;
       applyVisibility();
       flyTo(fitted(current === Infinity ? scn.overview : scn.cameras?.[steps[current]?.id] || scn.overview));
       spin(autoRotate);
     },
     get focused() { return !!focused; },
+    /** Show this part on its own, large and turning, with its recorded dimensions. */
+    inspect(partId) { return inspectOn(partId); },
+    get inspecting() { return inspecting; },
+    /** Back from the inspect view to the part in its place. */
+    endInspect() {
+      const id = inspecting;
+      if (!id) return;
+      inspecting = null;
+      ground.visible = true;
+      controls.autoRotate = false;
+      focusOn((e) => e.part?.id === id);
+    },
+    /** A code tag on every part of the current step at once. */
+    setCodeTags(on) { codeTags = !!on; rebuildOverlay(); dirty = true; },
+    get codeTags() { return codeTags; },
+    /** What the integrity check found, per part: its tag and ring take the warning colours. */
+    setFlags(map) { flags = map instanceof Map ? map : new Map(Object.entries(map || {})); rebuildOverlay(); dirty = true; },
+    /** Zoom in (k < 1) or out (k > 1) about the point the camera looks at. */
+    zoomBy(k) {
+      const dir = camera.position.clone().sub(controls.target);
+      const want = Math.min(controls.maxDistance, Math.max(controls.minDistance, dir.length() * k));
+      camera.position.copy(controls.target).addScaledVector(dir.normalize(), want);
+      controls.update();
+      dirty = true;
+    },
     setAutoRotate(on) { autoRotate = on; spin(on); },
     /** A picture of what is on screen now (for product cards), at most maxWidth pixels wide. */
     capture(type = 'image/webp', quality = 0.86, maxWidth = 0) {
@@ -1043,6 +1288,9 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       current = stepId == null ? Infinity : stepIndex.get(stepId) ?? 0;
       anim = null;
       focusPred = null;
+      focusNode = null;
+      inspecting = null;
+      ground.visible = true;
       clearTimeout(playTimer);
       holdLabels = animate && !reduce && current !== Infinity;
       applyVisibility();
@@ -1058,7 +1306,8 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       applyOffset();
       dirty = true;
       if (!refit || !big) return;
-      if (focused && focusPred) focusOn(focusPred);
+      if (inspecting) inspectOn(inspecting);
+      else if (focused && focusPred) focusOn(focusPred);
       else if (!focused) flyTo(fitted(current === Infinity ? scn.overview : scn.cameras?.[steps[current]?.id] || scn.overview));
     },
     /** 3D pictures of single parts on a clear background, for part lists: Map(partId -> PNG data URL). */
@@ -1134,7 +1383,8 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       pmrem.dispose();
       renderer.dispose();
       renderer.forceContextLoss?.();
-      canvas.remove(); labelLayer.remove(); tip.remove();
+      canvas.remove(); labelLayer.remove(); over.remove(); tip.remove();
     },
   };
+  return api;
 }
