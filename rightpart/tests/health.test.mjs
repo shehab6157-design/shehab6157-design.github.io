@@ -81,7 +81,8 @@ test('themes, checks and coverage describe what was looked at', () => {
   const themed = Object.values(THEMES).flatMap((t) => t.checks);
   assert.deepEqual([...themed].sort(), Object.keys(CHECKS).sort(), 'every check belongs to exactly one theme');
   assert.equal(h.themes.reduce((n, t) => n + t.critical + t.warning + t.info, 0), audit.findings.length);
-  assert.deepEqual(h.themes.find((t) => t.id === 'wrong'), { id: 'wrong', label: THEMES.wrong.label, critical: 1, warning: 1, info: 0 });
+  // info: the two devices whose BOM names a place no step names back (see places.test.mjs).
+  assert.deepEqual(h.themes.find((t) => t.id === 'wrong'), { id: 'wrong', label: THEMES.wrong.label, critical: 1, warning: 1, info: 2 });
   assert.equal(h.checks.length, Object.keys(CHECKS).length);
   assert.equal(h.checks.find((c) => c.id === 'likely-substitution').worst, 'critical');
   assert.equal(h.checks.find((c) => c.id === 'no-bom').found, 0);

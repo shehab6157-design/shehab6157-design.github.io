@@ -208,11 +208,18 @@ test('all three mistakes planted at once: each one is found and the score falls'
   assert.ok(one((l) => { refOf(l, 'S3', '100-0231').torque = { value: 6, unit: 'N·m' }; }) < clean.score, 'torque');
 });
 
-test('the demo library as published gains no new findings', () => {
-  const { audit } = check(demo());
-  for (const id of ['wrong-place', 'places-not-checked', 'torque-mismatch']) {
+test('the demo library as published: no place called wrong, only places not confirmed', () => {
+  const { audit, health } = check(demo());
+  for (const id of ['wrong-place', 'torque-mismatch']) {
     assert.deepEqual(checksOf(audit, id), [], `${id} fired on the unchanged demo`);
   }
+  // Its BOM does name places that no step names back - the rating label goes on the rear wall,
+  // which step 4 mentions and step 10 applies - so the check says so, as a note worth no points.
+  const note = checksOf(audit, 'places-not-checked');
+  assert.deepEqual(note.map((f) => f.deviceId), ['NOVA-1', 'LX-1']);
+  for (const f of note) assert.equal(f.severity, 'info');
+  assert.ok(note.some((f) => /500-4002/.test(f.detail) && /step 10/.test(f.detail)));
+  assert.equal(health.score, 62, 'a note the check cannot settle costs nothing');
 });
 
 // --------------------------------- 5. Places that no look-alike gives away
@@ -317,4 +324,116 @@ test('a place whose text names the wrong step is not reported as a mistake', () 
   assert.match(note[0].detail, /P-SCREW/);
   assert.ok(!/could not be matched to a step/.test(note[0].detail), note[0].detail);
   assert.match(note[0].detail, /step 1/i, 'it names the step the words pointed at');
+});
+
+// ------------------------------- 6. Displacements that are not a two-way swap
+
+/** A screw that exists only to be in the wrong place. */
+const scr = (id, thread, d, pitch, length) => ({ id, category: 'screw', name: `Screw ${thread} x ${length}`, spec: { head: 'pan', drive: 'phillips', thread, d, pitch, system: 'metric', length, material: 'A2' }, torque: { value: 1, unit: 'N·m' }, details: { function: 'Holds something.' } });
+
+test('three screws rotated between three places: every one of them is reported', () => {
+  // The lid takes the base frame's bolt, the base frame takes the handle's, the handle takes the
+  // lid's. No two were swapped, so nothing is traded back, and every total still adds up.
+  const lib = {
+    schema: 'rightpart/1', meta: { name: 'Rotary Ltd' },
+    parts: [scr('SC-M3', 'M3', 3, 0.5, 6), scr('SC-M8', 'M8', 8, 1.25, 40), scr('SC-M5', 'M5', 5, 0.8, 16)],
+    devices: [{
+      id: 'D-4', name: 'Cabinet',
+      bom: { rev: 'A', lines: [
+        { item: 1, code: 'SC-M3', qty: 4, where: 'Lid' },
+        { item: 2, code: 'SC-M8', qty: 4, where: 'Base frame' },
+        { item: 3, code: 'SC-M5', qty: 4, where: 'Handle' },
+      ] },
+      instructions: { rev: 'A', steps: [
+        { id: 'S1', title: 'Fit the lid', parts: [{ code: 'SC-M8', qty: 4 }] },
+        { id: 'S2', title: 'Fit the base frame', parts: [{ code: 'SC-M5', qty: 4 }] },
+        { id: 'S3', title: 'Fit the handle', parts: [{ code: 'SC-M3', qty: 4 }] },
+      ] },
+    }],
+  };
+  const { audit, health } = check(lib);
+  assert.equal(checksOf(audit, 'bom-qty').length, 0, 'four of each, as the BOM asks');
+
+  const places = checksOf(audit, 'wrong-place');
+  assert.deepEqual(places.flatMap(stepIds).sort(), ['S1', 'S2', 'S3'], 'all three steps');
+  const s1 = places.find((f) => stepIds(f).includes('S1'));
+  assert.deepEqual(s1.parts, ['SC-M3', 'SC-M8'], 'the lid takes the M3; the M8 is what is fitted there');
+  assert.match(s1.title, /lid/i);
+  assert.match(s1.detail, /step 3/i, 'and the M3 went to step 3, not back to step 2');
+
+  assert.ok(health.score < 100, `score ${health.score}`);
+  assert.notEqual(verdict(health).head, 'Nothing to report');
+});
+
+test('a step that fits a screw belonging to another step, and a step left with none', () => {
+  // The lid step fits its own screw and the handle's as well; the handle step gets no screw at all.
+  // Nothing is missing from the totals: all four handle screws were used, just in the wrong joint.
+  const lib = {
+    schema: 'rightpart/1', meta: { name: 'Spare Screw Ltd' },
+    parts: [
+      scr('SC-M3', 'M3', 3, 0.5, 6), scr('SC-M5', 'M5', 5, 0.8, 16),
+      { id: 'HD-1', category: 'mechanical', name: 'Handle', details: { function: 'You hold it.' } },
+    ],
+    devices: [{
+      id: 'D-5', name: 'Case',
+      bom: { rev: 'A', lines: [
+        { item: 1, code: 'SC-M3', qty: 4, where: 'Lid' },
+        { item: 2, code: 'HD-1', qty: 1, where: 'Handle' },
+        { item: 3, code: 'SC-M5', qty: 4, where: 'Handle' },
+      ] },
+      instructions: { rev: 'A', steps: [
+        { id: 'S1', title: 'Fit the lid', parts: [{ code: 'SC-M3', qty: 4 }, { code: 'SC-M5', qty: 4 }] },
+        { id: 'S2', title: 'Fit the handle', parts: [{ code: 'HD-1', qty: 1 }] },
+      ] },
+    }],
+  };
+  const { audit, health } = check(lib);
+  assert.equal(checksOf(audit, 'bom-qty').length, 0, 'the counts agree for both screws');
+  assert.equal(checksOf(audit, 'steps-not-in-bom').length, 0);
+  assert.equal(checksOf(audit, 'bom-not-in-steps').length, 0);
+
+  const places = checksOf(audit, 'wrong-place');
+  assert.equal(places.length, 1);
+  assert.deepEqual(stepIds(places[0]), ['S1'], 'the step that fits a screw belonging elsewhere');
+  assert.deepEqual(places[0].parts, ['SC-M3', 'SC-M5']);
+  assert.match(places[0].detail, /step 2/i, 'the handle is where the M5 belongs');
+  assert.match(places[0].detail, /handle/i);
+
+  assert.ok(health.score < 100, `score ${health.score}`);
+  assert.notEqual(verdict(health).head, 'Nothing to report');
+
+  // One report, not two: the note must not repeat what the finding already explains.
+  for (const f of checksOf(audit, 'places-not-checked')) assert.ok(!/SC-M5/.test(f.detail), f.detail);
+});
+
+test('a place the words point at is noted even when no look-alike is involved', () => {
+  // The same "PCB to standoffs" shape as before, with nothing on the bench to confuse the screw
+  // with. The place still could not be confirmed, so it is still said out loud.
+  const lib = {
+    schema: 'rightpart/1', meta: { name: 'Lone Screw Ltd' },
+    parts: [
+      { id: 'P-SCREW', category: 'screw', name: 'Pan head screw M3 x 8', spec: { head: 'pan', drive: 'phillips', thread: 'M3', d: 3, pitch: 0.5, system: 'metric', length: 8, material: 'A2' }, torque: { value: 0.5, unit: 'N·m' }, details: { function: 'Holds the board.' } },
+      { id: 'P-STAND', category: 'standoff', name: 'Hex standoff M3 x 10', spec: { thread: 'M3', d: 3, pitch: 0.5, system: 'metric', length: 10, gender: 'M-F', material: 'brass-ni' }, torque: { value: 0.5, unit: 'N·m' }, details: { function: 'Carries the board.' } },
+      { id: 'P-BOARD', category: 'pcb', name: 'Main board', details: { function: 'Runs it.' } },
+    ],
+    devices: [{
+      id: 'D-6', name: 'Reader',
+      bom: { rev: 'A', lines: [
+        { item: 10, code: 'P-STAND', qty: 4, where: 'PCB corners' },
+        { item: 20, code: 'P-BOARD', qty: 1, where: 'Board' },
+        { item: 30, code: 'P-SCREW', qty: 4, where: 'PCB to standoffs' },
+      ] },
+      instructions: { rev: 'A', steps: [
+        { id: 'S1', title: 'Fit the standoffs', parts: [{ code: 'P-STAND', qty: 4 }] },
+        { id: 'S2', title: 'Fit the main board', parts: [{ code: 'P-BOARD', qty: 1 }, { code: 'P-SCREW', qty: 4 }] },
+      ] },
+    }],
+  };
+  const { audit } = check(lib);
+  assert.deepEqual(checksOf(audit, 'wrong-place'), [], 'the board step is given no fastener by the BOM: nothing to compare');
+  const note = checksOf(audit, 'places-not-checked');
+  assert.equal(note.length, 1, 'said even though P-SCREW has no look-alike here');
+  assert.match(note[0].detail, /P-SCREW/);
+  assert.match(note[0].detail, /step 1/i, 'it names the step the words pointed at');
+  assert.ok(!/could not be matched to a step/.test(note[0].detail), note[0].detail);
 });

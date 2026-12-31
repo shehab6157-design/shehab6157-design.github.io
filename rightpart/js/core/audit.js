@@ -221,70 +221,110 @@ export function runAudit(index) {
     // the wrong places add up to exactly what the BOM asks for and every count agrees. The BOM says
     // where each line goes; match that text to a step and compare the two there.
     //
+    // A fastener is out of place when the BOM's place text names one step and the instructions fit
+    // it in another. That covers a swap, a rotation between three places and a lone screw fitted
+    // one joint early alike: none of them needs a counterpart coming back the other way.
+    //
     // Matching words are not proof on their own. "PCB to standoffs" names the screws that hold the
     // board down onto them, so its words land on the standoff step while the screws belong to the
-    // board step: the words are right and the step is wrong. So the check calls a place wrong only
-    // when the two places were traded, which no wording accident produces: the step fits a part the
-    // BOM puts where this part really is. Short of that it says the place could not be confirmed
-    // and which step the words pointed at, rather than claiming either a mistake or an all-clear.
+    // board step: the words are right and the step is wrong. Three things keep such wording out.
+    // The part must be a fastener, because a place like "Rear wall" or "Test" describes where a
+    // label or a card goes rather than which step fits it. It must be fitted in one step only,
+    // since one place text cannot speak for two. And the BOM must give a fastener of its own to
+    // that very step, so the two documents are known to name the same joints before they are
+    // compared. Short of that the check says the place could not be confirmed, and which step the
+    // words pointed at, rather than claiming either a mistake or an all-clear.
     const fittedIn = (st) => (st.parts || []).map((ref) => resolveCode(index, ref.code).part).filter(Boolean);
     const lookalikeOf = (p, pool) => pool.find((q) => q.id !== p.id && compareParts(p, q).score >= LOOKALIKE_MIN);
     const inSteps = [...stepQty.keys()].map(P).filter(Boolean);
+    const stepById = new Map(steps.map((st, i) => [st.id, { st, stepNo: i + 1 }]));
     // Where the BOM puts each part. Two lines for one part that point at different steps place nothing.
     const placeOf = new Map();
+    const lineAt = new Map(); // the line that placed it, for the message
     for (const line of bomLines) {
       const r = resolveCode(index, line.code);
       if (r.status !== 'unique') continue;
       const id = stepForPlace(steps, line.where)?.st.id || null;
       placeOf.set(r.part.id, placeOf.has(r.part.id) && placeOf.get(r.part.id) !== id ? null : id);
+      if (id && !lineAt.has(r.part.id)) lineAt.set(r.part.id, line);
     }
+    /** Parts the checks above already report are left to them. */
+    const settled = (q) => q && !explained.has(q.id) && !delta.has(q.id) && stepQty.has(q.id);
+    const oneStep = (id) => { const s = new Set((stepQty.get(id)?.refs || []).map((x) => x.stepId)); return s.size === 1 ? [...s][0] : null; };
+    /** { home: the step the BOM places it in, at: the step that fits it }, when the two differ. */
+    const displaced = (q) => {
+      if (!q || !isFastener(q) || !settled(q)) return null;
+      const home = placeOf.get(q.id);
+      const at = oneStep(q.id);
+      return home && at && home !== at ? { home, at } : null;
+    };
+    const named = new Set();
+
+    for (const q of inSteps) {
+      const d = displaced(q);
+      if (!d) continue;
+      const { st, stepNo } = stepById.get(d.at);
+      // The BOM's own fasteners for this step. Without one, its places and the instructions' steps
+      // are not known to describe the same joints, and the words alone prove nothing.
+      const hosts = inSteps.filter((h) => h.id !== q.id && isFastener(h) && settled(h) && placeOf.get(h.id) === d.at);
+      if (!hosts.length) continue;
+      const p = hosts.find((h) => displaced(h)) || hosts[0];
+      const pHere = fittedIn(st).some((x) => x.id === p.id);
+      const pLine = lineAt.get(p.id), qLine = lineAt.get(q.id);
+      const elsewhere = (stepQty.get(p.id)?.refs || []).filter((x) => x.stepId !== d.at);
+      const home = stepById.get(d.home);
+      const sz = (x) => (sizeLabel(x) ? `${x.id} (${sizeLabel(x)})` : x.id);
+      const qty = (step, id) => (step.parts || []).filter((x) => resolveCode(index, x.code).part?.id === id).map((x) => x.qty).join(', ') || '?';
+      // Critical when the wrong part can really end up in that place and leave with the unit;
+      // a warning when it cannot be fitted there at all, which stops the step at the bench.
+      const canHappen = interchangeable(p, q);
+      const swapped = elsewhere.length === 1 && d.home === elsewhere[0].stepId;
+      named.add(q.id); named.add(p.id);
+      add({
+        check: 'wrong-place', severity: canHappen ? 'critical' : 'warning', deviceId: dev.id, parts: [p.id, q.id],
+        steps: [{ deviceId: dev.id, stepId: d.at, stepNo }],
+        title: pHere
+          ? t('Step {n} also fits {fitted}, which the BOM puts in the {where}', { n: stepNo, fitted: sz(q), where: lower(qLine.where) })
+          : t('Step {n} fits {fitted} where the BOM asks for {wanted} in the {where}', { n: stepNo, fitted: sz(q), wanted: sz(p), where: lower(pLine.where) }),
+        detail: [
+          pHere
+            ? t('BOM rev {rev}, item {item}: {qty} × {id} for the {where}, which is step {m}.', { rev: dev.bom?.rev || '?', item: qLine.item, qty: qLine.qty, id: q.id, where: lower(qLine.where), m: home.stepNo })
+            : t('BOM rev {rev}, item {item}: {qty} × {id} for the {where}.', { rev: dev.bom?.rev || '?', item: pLine.item, qty: pLine.qty, id: p.id, where: lower(pLine.where) }),
+          pHere
+            ? t('Step {m} ("{title}") fits none of it. Step {n} ("{here}") fits {qty} × {id} on top of its own {own}.', { m: home.stepNo, title: home.st.title, n: stepNo, here: st.title, qty: qty(st, q.id), id: q.id, own: p.id })
+            : t('Step {n} ("{title}") fits {qty} × {fitted} there instead.', { n: stepNo, title: st.title, qty: qty(st, q.id), fitted: q.id }),
+          !pHere && elsewhere.length ? t('{wanted} itself is fitted in {steps}.', { wanted: p.id, steps: stepList(elsewhere) }) : '',
+          !pHere && !swapped ? t('The BOM puts {fitted} in step {m}, the {where}.', { fitted: q.id, m: home.stepNo, where: lower(qLine.where) }) : '',
+          t('Every total for {device} adds up, so counting the parts cannot find this: only the place is wrong.', { device: dev.name }),
+          canHappen
+            ? t('The wrong one goes in and tightens: {id} is {diff}.', { id: q.id, diff: shortDifference(p, q) })
+            : pHere
+              ? t('{a} does not fit the joints {b} does, so at step {n} there is nowhere to put it while step {m} is left short. One of the two documents is wrong.', { a: q.id, b: p.id, n: stepNo, m: home.stepNo })
+              : t('{a} cannot be fitted where {b} belongs, so this stops the step at the bench instead of leaving the factory inside a unit. The documents are what is wrong here, not the parts in the bins.', { a: q.id, b: p.id }),
+        ].filter(Boolean).join(' '),
+        suggestion: swapped
+          ? t('Stop and confirm with engineering. If the BOM is right, swap them back: step {n} takes {wanted}, step {m} takes {fitted}. Then check what is in the bins and review the devices already built (quality may open a nonconformance).', { n: stepNo, wanted: p.id, m: elsewhere[0].stepNo, fitted: q.id })
+          : t('Stop and confirm with engineering. If the BOM is right, {id} belongs in step {m}: correct both steps, check what is in the bins, and review the devices already built (quality may open a nonconformance).', { id: q.id, m: home.stepNo }),
+      });
+    }
+
+    // What is left: a line whose place names one step that does not fit the part. The check cannot
+    // tell whether the words or the instructions are wrong, so it says so instead of either.
     const unplaced = [];
     for (const line of bomLines) {
       const r = resolveCode(index, line.code);
       if (r.status !== 'unique') continue;
       const p = r.part;
-      // Only lines whose numbers already agree: the checks above report all the others.
-      if (explained.has(p.id) || delta.has(p.id) || !stepQty.has(p.id)) continue;
+      if (!settled(p) || named.has(p.id)) continue;
       const place = stepForPlace(steps, line.where);
-      const here = place ? fittedIn(place.st) : [];
-      if (place && here.some((q) => q.id === p.id)) continue; // the step fits what the BOM asks for in this place
-      // Traded places: this step fits a part the BOM puts where our part really is. Of several,
-      // the one most easily fitted in this part's place, because that is the one that ships.
-      const mine = new Set((stepQty.get(p.id)?.refs || []).map((x) => x.stepId));
-      const traded = here.filter((q) => q.id !== p.id && placeOf.get(q.id) && mine.has(placeOf.get(q.id)))
-        .sort((a, b) => compareParts(p, b).score - compareParts(p, a).score)[0];
-      if (!traded) {
-        // Nothing can be claimed either way. Worth saying only where a look-alike could hide a mistake.
-        if (lookalikeOf(p, inSteps)) unplaced.push({ line, part: p, place });
-        continue;
-      }
-      const elsewhere = (stepQty.get(p.id)?.refs || []).filter((x) => x.stepId !== place.st.id);
-      const sz = (q) => (sizeLabel(q) ? `${q.id} (${sizeLabel(q)})` : q.id);
-      const at = [{ deviceId: dev.id, stepId: place.st.id, stepNo: place.stepNo }];
-      const fittedQty = (place.st.parts || []).filter((x) => resolveCode(index, x.code).part?.id === traded.id).map((x) => x.qty).join(', ');
-      // Critical when the wrong part can really end up in that place and leave with the unit;
-      // a warning when it cannot be fitted there at all, which stops the step at the bench.
-      const canHappen = interchangeable(p, traded);
-      add({
-        check: 'wrong-place', severity: canHappen ? 'critical' : 'warning', deviceId: dev.id, parts: [p.id, traded.id], steps: at,
-        title: t('Step {n} fits {fitted} where the BOM asks for {wanted} in the {where}', { n: place.stepNo, fitted: sz(traded), wanted: sz(p), where: lower(line.where) }),
-        detail: [
-          t('BOM rev {rev}, item {item}: {qty} × {id} for the {where}.', { rev: dev.bom?.rev || '?', item: line.item, qty: line.qty, id: p.id, where: lower(line.where) }),
-          t('Step {n} ("{title}") fits {qty} × {fitted} there instead.', { n: place.stepNo, title: place.st.title, qty: fittedQty || '?', fitted: traded.id }),
-          elsewhere.length ? t('{wanted} is fitted in {steps}, where the BOM puts {fitted}.', { wanted: p.id, steps: stepList(elsewhere), fitted: traded.id }) : '',
-          t('Every total for {device} adds up, so counting the parts cannot find this: only the place is wrong.', { device: dev.name }),
-          canHappen
-            ? t('The wrong one goes in and tightens: {id} is {diff}.', { id: traded.id, diff: shortDifference(p, traded) })
-            : t('{a} cannot be fitted where {b} belongs, so this stops the step at the bench instead of leaving the factory inside a unit. The documents are what is wrong here, not the parts in the bins.', { a: traded.id, b: p.id }),
-        ].filter(Boolean).join(' '),
-        suggestion: elsewhere.length === 1
-          ? t('Stop and confirm with engineering. If the BOM is right, swap them back: step {n} takes {wanted}, step {m} takes {fitted}. Then check what is in the bins and review the devices already built (quality may open a nonconformance).', { n: place.stepNo, wanted: p.id, m: elsewhere[0].stepNo, fitted: traded.id })
-          : t('Stop and confirm with engineering. If the BOM is right, correct step {n} to {wanted}, check what is in the bins, and review the devices already built (quality may open a nonconformance).', { n: place.stepNo, wanted: p.id }),
-      });
+      if (place && fittedIn(place.st).some((x) => x.id === p.id)) continue; // it is where the BOM puts it
+      // A place that names a step is always worth saying; one that names nothing only where a
+      // look-alike could hide a mistake, or every nameless line would drown the report.
+      if (place || lookalikeOf(p, inSteps)) unplaced.push({ line, part: p, place });
     }
     if (unplaced.length) {
       const where = ({ line, part, place }) => (place
-        ? t('item {item}, {id} for the {where}: the words point at step {n}, which fits neither it nor anything that belongs where it is', { item: line.item, id: part.id, where: lower(line.where), n: place.stepNo })
+        ? t('item {item}, {id} for the {where}: the words point at step {n}, which does not fit it, and it is fitted in {steps}', { item: line.item, id: part.id, where: lower(line.where), n: place.stepNo, steps: stepList(stepQty.get(part.id)?.refs || []) })
         : line.where
           ? t('item {item}, {id} for the {where}: no step names that place', { item: line.item, id: part.id, where: lower(line.where) })
           : t('item {item}, {id}: no place given', { item: line.item, id: part.id }));
@@ -292,8 +332,8 @@ export function runAudit(index) {
         check: 'places-not-checked', severity: 'info', deviceId: dev.id, parts: unplaced.map((x) => x.part.id),
         title: t('{device}: totals match, places not checked', { device: dev.name }),
         detail: [
-          t('{n, plural, one {# BOM line could not be placed with certainty} other {# BOM lines could not be placed with certainty}}: {list}.', { n: unplaced.length, list: listJoin(unplaced.map(where)) }),
-          t('The quantities agree, so nothing is missing and nothing is left over. Each of these parts has a look-alike fitted in this device, and the right part in the wrong place adds up to the same total, so the totals on their own are not an all-clear.'),
+          t('{n, plural, one {# BOM line could not be confirmed against the steps} other {# BOM lines could not be confirmed against the steps}}: {list}.', { n: unplaced.length, list: listJoin(unplaced.map(where)) }),
+          t('The quantities agree, so nothing is missing and nothing is left over, and a part fitted in the wrong place adds up to the same total: the totals on their own are not an all-clear. Where the words of a place do not name the step that fits the part, the check cannot tell which of the two documents is wrong.'),
         ].join(' '),
         suggestion: t('Name the step in the BOM\'s "where" column, or name the place in the step title, so the two can be compared. Until then, check these places by hand against the drawing.'),
       });
