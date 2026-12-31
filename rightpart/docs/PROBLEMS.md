@@ -1,6 +1,6 @@
 # Problems to expect
 
-24 problems that products like RightPart, and the companies using them, have run into: what goes wrong, what happened elsewhere, how RightPart handles it today, and what is still open.
+23 problems that products like RightPart, and the companies using them, have run into: what goes wrong, what happened elsewhere, how RightPart handles it today, and what is still open.
 
 Most sources are vendor or consultancy articles. Read them as experience, not as statistics.
 
@@ -11,7 +11,6 @@ The same list is in the app under **More → Problems to expect**. This file is 
 - [Technology](#technology) (5)
 - [Security, IP and compliance](#security-ip-and-compliance) (4)
 - [The business](#the-business) (5)
-- [For you, as the person with the idea](#for-you-as-the-person-with-the-idea) (1)
 
 ## People on the floor
 
@@ -69,7 +68,7 @@ A digital system is only as good as its steps, and nobody has time to rewrite hu
 
 An engineering change updates the BOM; the work instruction is never updated; the old part keeps being fitted.
 
-- **Seen elsewhere:** This is exactly the wrong-screw case that started RightPart.
+- **Seen elsewhere:** The Nova-1 demo shows this with made-up data: step 7 still fits the screw that an engineering change replaced.
 - **Handled today:** The integrity check compares BOM, steps and change history, flags the step, names the change it missed, and stops the operator at the bench.
 - **Still open:** Read BOMs and changes straight from the ERP or PLM so the check runs on every change, not only when someone imports.
 
@@ -206,16 +205,6 @@ If bad data shows a wrong torque and a device fails, who answers for it?
 - **Seen elsewhere:** Every system that guides production faces this question.
 - **Handled today:** Answers come with their source; the integrity check flags inconsistent data; the demo states its values are illustrative.
 - **Still open:** Terms of use that keep released documents as the authority, and an engineering approval step before a library version is published.
-
-## For you, as the person with the idea
-
-### Who owns the idea?
-
-An idea developed during work hours, on company equipment or with company data may belong to the employer under your contract.
-
-- **Seen elsewhere:** Employment contracts commonly include invention and IP clauses.
-- **Handled today:** This prototype uses only fictional data and was built outside the company's systems.
-- **Still open:** Read your contract, and talk to your manager before using any company data. Presenting it as an improvement for your team is the safest and often the most rewarding path.
 
 ## Sources
 
