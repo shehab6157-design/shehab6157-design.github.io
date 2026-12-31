@@ -170,6 +170,7 @@ docs/PROBLEMS.md      problems to expect, with sources
 vendor/               three.js (tree-shaken bundle), TensorFlow.js, MobileNet weights, ZXing, supabase-js, pdf.js
 sw.js                 offline cache
 tests/                node --test
+tools/measure-guide.mjs   measures the 3D guide's layout in a headless Chrome (card height, controls on screen, tags and dimension labels clear of each other), on two screen sizes in English and Hebrew
 ```
 
 Run locally from the repository root:

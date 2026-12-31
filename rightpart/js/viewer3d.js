@@ -767,34 +767,35 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   const buildDims = (part, node) => {
     const sp = part.spec || {};
     const mm = (v) => t('{n} mm', { n: v });
-    const line = (a, b, label) => {
+    // role says which side of the part the label belongs on: see placeOverlay.
+    const line = (a, b, label, role) => {
       if (!label) return;
       const el = document.createElement('div');
       el.className = 'vdim';
       el.dir = 'auto';
       el.textContent = label;
       over.append(el);
-      dimLines.push({ el, a, b });
+      dimLines.push({ el, a, b, role });
     };
     const at = (x, y, z = 0) => new T.Vector3(x, y, z).applyMatrix4(node.matrixWorld);
     const d = sp.d;
     const thread = sp.thread || (d != null ? `M${d}` : '');
-    const across = (y) => (d == null ? null : line(at(-d / 2, y), at(d / 2, y), thread));
+    const across = (y) => (d == null ? null : line(at(-d / 2, y), at(d / 2, y), thread, 'thread'));
     if (part.category === 'screw') {
-      if (sp.length != null) line(at(0, 0), at(0, -sp.length), sp.lengthLabel || mm(sp.length));
+      if (sp.length != null) line(at(0, 0), at(0, -sp.length), sp.lengthLabel || mm(sp.length), 'length');
       across(-Math.min(sp.length || 6, 6) * 0.7);
       // The head is named, not measured: its height comes from the standard, not from the record.
-      if (sp.head) line(at(0, headDims(sp.head, d || 3).k), at(0, 0), [HEADS[sp.head]?.label, sp.driveSize].filter(Boolean).join(' · '));
+      if (sp.head) line(at(0, headDims(sp.head, d || 3).k), at(0, 0), [HEADS[sp.head]?.label, sp.driveSize].filter(Boolean).join(' · '), 'head');
     } else if (part.category === 'nut') {
-      if (sp.m != null) line(at(0, 0), at(0, sp.m), mm(sp.m));
+      if (sp.m != null) line(at(0, 0), at(0, sp.m), mm(sp.m), 'length');
       across((sp.m ?? 2) / 2);
     } else if (part.category === 'washer') {
-      if (sp.t != null) line(at(0, 0), at(0, sp.t), mm(sp.t));
-      if (sp.od != null) line(at(-sp.od / 2, (sp.t ?? 1) / 2), at(sp.od / 2, (sp.t ?? 1) / 2), mm(sp.od));
+      if (sp.t != null) line(at(0, 0), at(0, sp.t), mm(sp.t), 'length');
+      if (sp.od != null) line(at(-sp.od / 2, (sp.t ?? 1) / 2), at(sp.od / 2, (sp.t ?? 1) / 2), mm(sp.od), 'thread');
     } else if (part.category === 'standoff') {
-      if (sp.length != null) line(at(0, 0), at(0, sp.length), mm(sp.length));
+      if (sp.length != null) line(at(0, 0), at(0, sp.length), mm(sp.length), 'length');
       across((sp.length ?? 10) / 2);
-      if (sp.maleLength != null && sp.gender !== 'F-F') line(at(0, -sp.maleLength), at(0, 0), mm(sp.maleLength));
+      if (sp.maleLength != null && sp.gender !== 'F-F') line(at(0, -sp.maleLength), at(0, 0), mm(sp.maleLength), 'head');
     }
   };
 
@@ -856,27 +857,75 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       ring.el.style.top = `${r(at.y)}px`;
     }
     if (dimLines.length) {
-      let cx = 0, cy = 0, n = 0;
-      for (const dm of dimLines) { const a = toScreen(dm.a, w, h), b = toScreen(dm.b, w, h); if (a.on && b.on) { cx += a.x + b.x; cy += a.y + b.y; n += 2; } }
-      if (n) { cx /= n; cy /= n; }
+      // Where the dimension lines lie, before any label is placed.
+      let cx = 0, cy = 0, cn = 0;
+      for (const dm of dimLines) { const a = toScreen(dm.a, w, h), b = toScreen(dm.b, w, h); if (a.on && b.on) { cx += a.x + b.x; cy += a.y + b.y; cn += 2; } }
+      if (cn) { cx /= cn; cy /= cn; }
+      // Each kind of dimension has a side it belongs on: the length under the shank, the thread
+      // above it, the head out beside it. The side is only taken when the line leaves a real
+      // choice; a line running the wrong way falls back to pointing away from the part.
+      const SIDE = { length: [0, 1], thread: [0, -1] };
+      const laid = [];
       for (const dm of dimLines) {
         const a = toScreen(dm.a, w, h), b = toScreen(dm.b, w, h);
         dm.el.style.display = a.on && b.on ? '' : 'none';
         if (!a.on || !b.on) continue;
         const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-        let nx = -dy / len, ny = dx / len;
+        const ux = dx / len, uy = dy / len;
+        let nx = -uy, ny = ux;
         const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-        if ((mx + nx - cx) ** 2 + (my + ny - cy) ** 2 < (mx - nx - cx) ** 2 + (my - ny - cy) ** 2) { nx = -nx; ny = -ny; }
-        const off = 34;
-        const a2 = { x: a.x + nx * off, y: a.y + ny * off }, b2 = { x: b.x + nx * off, y: b.y + ny * off };
-        const tick = 5;
-        draw.push(`<path d="M${r(a.x + nx * 6)} ${r(a.y + ny * 6)}L${r(a2.x + nx * 7)} ${r(a2.y + ny * 7)}M${r(b.x + nx * 6)} ${r(b.y + ny * 6)}L${r(b2.x + nx * 7)} ${r(b2.y + ny * 7)}" class="dx"/>`);
-        draw.push(`<path d="M${r(a2.x)} ${r(a2.y)}L${r(b2.x)} ${r(b2.y)}M${r(a2.x - nx * tick)} ${r(a2.y - ny * tick)}L${r(a2.x + nx * tick)} ${r(a2.y + ny * tick)}M${r(b2.x - nx * tick)} ${r(b2.y - ny * tick)}L${r(b2.x + nx * tick)} ${r(b2.y + ny * tick)}" class="dl"/>`);
-        const bb = band();
-        const lw = (dm.el.offsetWidth || 60) / 2, lh = (dm.el.offsetHeight || 20) / 2;
-        dm.el.style.left = `${r(Math.max(bb.x0 + lw, Math.min(bb.x1 - lw, (a2.x + b2.x) / 2 + nx * 13)))}px`;
-        dm.el.style.top = `${r(Math.max(bb.y0 + lh, Math.min(bb.y1 - lh, (a2.y + b2.y) / 2 + ny * 13)))}px`;
+        const want = dm.role === 'head' ? [mx >= cx ? 1 : -1, 0] : SIDE[dm.role];
+        const along = want ? nx * want[0] + ny * want[1] : 0;
+        if (Math.abs(along) > 0.35) { if (along < 0) { nx = -nx; ny = -ny; } }
+        else if ((mx + nx - cx) ** 2 + (my + ny - cy) ** 2 < (mx - nx - cx) ** 2 + (my - ny - cy) ** 2) { nx = -nx; ny = -ny; }
+        const off = 26;
+        laid.push({ dm, a, b, ux, uy, nx, ny, a2: { x: a.x + nx * off, y: a.y + ny * off }, b2: { x: b.x + nx * off, y: b.y + ny * off } });
       }
+      // No label may be drawn across a dimension line or its end marks, its own included.
+      const segs = [];
+      for (const L of laid) {
+        segs.push([L.a2, L.b2]);
+        for (const p of [L.a2, L.b2]) segs.push([{ x: p.x - L.nx * 5, y: p.y - L.ny * 5 }, { x: p.x + L.nx * 5, y: p.y + L.ny * 5 }]);
+      }
+      const onSeg = (box, [p, q]) => {
+        for (let i = 0; i <= 14; i++) {
+          const x = p.x + ((q.x - p.x) * i) / 14, y = p.y + ((q.y - p.y) * i) / 14;
+          if (Math.abs(x - box.x) < box.hw + 3 && Math.abs(y - box.y) < box.hh + 3) return true;
+        }
+        return false;
+      };
+      const taken = [];
+      const free = (box) => !taken.some((o) => Math.abs(o.x - box.x) < o.hw + box.hw + 4 && Math.abs(o.y - box.y) < o.hh + box.hh + 4) && !segs.some((sg) => onSeg(box, sg));
+      laid.forEach((L, k) => {
+        const tick = 5;
+        draw.push(`<path d="M${r(L.a.x + L.nx * 6)} ${r(L.a.y + L.ny * 6)}L${r(L.a2.x + L.nx * 7)} ${r(L.a2.y + L.ny * 7)}M${r(L.b.x + L.nx * 6)} ${r(L.b.y + L.ny * 6)}L${r(L.b2.x + L.nx * 7)} ${r(L.b2.y + L.ny * 7)}" class="dx"/>`);
+        draw.push(`<path data-dl="${k}" d="M${r(L.a2.x)} ${r(L.a2.y)}L${r(L.b2.x)} ${r(L.b2.y)}M${r(L.a2.x - L.nx * tick)} ${r(L.a2.y - L.ny * tick)}L${r(L.a2.x + L.nx * tick)} ${r(L.a2.y + L.ny * tick)}M${r(L.b2.x - L.nx * tick)} ${r(L.b2.y - L.ny * tick)}L${r(L.b2.x + L.nx * tick)} ${r(L.b2.y + L.ny * tick)}" class="dl"/>`);
+        const hw = (L.dm.el.offsetWidth || 60) / 2, hh = (L.dm.el.offsetHeight || 20) / 2;
+        const bb = band();
+        const mid = { x: (L.a2.x + L.b2.x) / 2, y: (L.a2.y + L.b2.y) / 2 };
+        // Straight out from the line first; then further out, then slid along it, until the label
+        // is clear of the other labels and of every end mark.
+        const step = hw + 12;
+        let best = null;
+        for (const out of [16, 26, 38, 52, 68]) {
+          for (const slide of [0, 1, -1, 2, -2]) {
+            const x = Math.max(bb.x0 + hw, Math.min(bb.x1 - hw, mid.x + L.nx * out + L.ux * slide * step));
+            const y = Math.max(bb.y0 + hh, Math.min(bb.y1 - hh, mid.y + L.ny * out + L.uy * slide * step));
+            const box = { x, y, hw, hh };
+            if (free(box)) { best = box; break; }
+          }
+          if (best) break;
+        }
+        if (!best) {
+          // Nothing fitted: stack it clear of what is already down, inside the free area.
+          let y = mid.y + L.ny * 16, x = mid.x + L.nx * 16;
+          for (const o of taken) if (Math.abs(o.x - x) < o.hw + hw + 4 && Math.abs(o.y - y) < o.hh + hh + 4) y = o.y + o.hh + hh + 7;
+          best = { x: Math.max(bb.x0 + hw, Math.min(bb.x1 - hw, x)), y: Math.max(bb.y0 + hh, Math.min(bb.y1 - hh, y)), hw, hh };
+        }
+        taken.push(best);
+        L.dm.el.style.left = `${r(best.x)}px`;
+        L.dm.el.style.top = `${r(best.y)}px`;
+      });
     }
     // Only touch the DOM when the drawing actually changed: this runs on every rendered frame.
     const svg = draw.join('');
@@ -1232,7 +1281,7 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   const labelMargin = () => {
     const b = band();
     const room = Math.min(Math.max(80, b.y1 - b.y0), Math.max(80, b.x1 - b.x0));
-    return Math.min(3.4, Math.max(1.3, room / Math.max(56, room - 2 * 72)));
+    return Math.min(3.4, Math.max(1.3, room / Math.max(56, room - 2 * 92)));
   };
 
   /** The part on its own, large and turning slowly, with the dimensions its record carries. */
