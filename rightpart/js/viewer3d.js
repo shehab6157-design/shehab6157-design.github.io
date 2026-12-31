@@ -801,31 +801,59 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   const v = new T.Vector3();
   /** Where a world point lands on screen, and whether it is in front of the camera. */
   const toScreen = (p, w, h) => { v.copy(p).project(camera); return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, on: v.z <= 1 }; };
+  /** The free area: what the page's own panels leave, less the strip the tool buttons stand in. */
+  const band = () => {
+    const w = container.clientWidth || 1, h = container.clientHeight || 1;
+    const rtl = document.documentElement.dir === 'rtl';
+    const end = insets.end || 56;
+    return { x0: rtl ? end : 8, x1: rtl ? w - 8 : w - end, y0: insets.top + 6, y1: h - insets.bottom - 6, w, h };
+  };
+  /** Keep a tag or ring whole, inside the free area, and clear of the ones already placed. */
+  const settle = (el, x, y, placed) => {
+    const b = band();
+    const hw = (el.offsetWidth || 70) / 2, hh = (el.offsetHeight || 26) / 2;
+    let px = Math.max(b.x0 + hw, Math.min(b.x1 - hw, x));
+    let py = Math.max(b.y0 + hh, Math.min(b.y1 - hh, y));
+    for (let k = 0; k < 8; k++) {
+      const clash = placed.find((q) => Math.abs(q.y - py) < q.hh + hh + 4 && Math.abs(q.x - px) < q.hw + hw + 4);
+      if (!clash) break;
+      py = clash.y + (py >= clash.y ? clash.hh + hh + 6 : -(clash.hh + hh + 6));
+      if (py > b.y1 - hh || py < b.y0 + hh) { py = Math.max(b.y0 + hh, Math.min(b.y1 - hh, clash.y)); px = clash.x + (px >= clash.x ? clash.hw + hw + 6 : -(clash.hw + hw + 6)); }
+      px = Math.max(b.x0 + hw, Math.min(b.x1 - hw, px));
+      py = Math.max(b.y0 + hh, Math.min(b.y1 - hh, py));
+    }
+    placed.push({ x: px, y: py, hw, hh });
+    return { x: px, y: py };
+  };
   const placeOverlay = () => {
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
     lead.setAttribute('viewBox', `0 0 ${w} ${h}`);
     const draw = [];
     const r = (n) => Math.round(n * 10) / 10;
-    for (const ring of rings) {
-      const s = toScreen(ring.anchor, w, h);
-      ring.el.style.display = s.on ? '' : 'none';
-      if (!s.on) continue;
-      ring.el.style.left = `${r(s.x)}px`;
-      ring.el.style.top = `${r(s.y)}px`;
-    }
+    const placed = [];
     for (const tag of tags) {
       const s = toScreen(tag.anchor, w, h);
       tag.el.style.display = s.on ? '' : 'none';
       if (!s.on) continue;
       // A leader tag stands clear of the part so the line between them can be seen.
-      const away = tag.leader ? 58 : 0;
+      const away = tag.leader ? 54 : 0;
       const side = document.documentElement.dir === 'rtl' ? -1 : 1;
-      const tx = Math.max(10, Math.min(w - 10, s.x + away * side));
-      const ty = Math.max(insets.top + 10, Math.min(h - insets.bottom - 10, s.y - away));
-      tag.el.style.left = `${r(tx)}px`;
-      tag.el.style.top = `${r(ty)}px`;
-      if (tag.leader) draw.push(`<path d="M${r(s.x)} ${r(s.y)}L${r(tx)} ${r(ty)}" class="ld"/><circle cx="${r(s.x)}" cy="${r(s.y)}" r="4" class="ldot"/>`);
+      const at = settle(tag.el, s.x + away * side, s.y - away, placed);
+      tag.el.style.left = `${r(at.x)}px`;
+      tag.el.style.top = `${r(at.y)}px`;
+      if (tag.leader) draw.push(`<path d="M${r(s.x)} ${r(s.y)}L${r(at.x)} ${r(at.y)}" class="ld"/><circle cx="${r(s.x)}" cy="${r(s.y)}" r="4" class="ldot"/>`);
+    }
+    for (const ring of rings) {
+      const s = toScreen(ring.anchor, w, h);
+      const b = band();
+      // A ring belongs on its own place: off the free area it is hidden rather than moved there.
+      const show = s.on && s.x > b.x0 && s.x < b.x1 && s.y > b.y0 && s.y < b.y1;
+      ring.el.style.display = show ? '' : 'none';
+      if (!show) continue;
+      const at = settle(ring.el, s.x, s.y, placed);
+      ring.el.style.left = `${r(at.x)}px`;
+      ring.el.style.top = `${r(at.y)}px`;
     }
     if (dimLines.length) {
       let cx = 0, cy = 0, n = 0;
@@ -844,8 +872,10 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
         const tick = 5;
         draw.push(`<path d="M${r(a.x + nx * 6)} ${r(a.y + ny * 6)}L${r(a2.x + nx * 7)} ${r(a2.y + ny * 7)}M${r(b.x + nx * 6)} ${r(b.y + ny * 6)}L${r(b2.x + nx * 7)} ${r(b2.y + ny * 7)}" class="dx"/>`);
         draw.push(`<path d="M${r(a2.x)} ${r(a2.y)}L${r(b2.x)} ${r(b2.y)}M${r(a2.x - nx * tick)} ${r(a2.y - ny * tick)}L${r(a2.x + nx * tick)} ${r(a2.y + ny * tick)}M${r(b2.x - nx * tick)} ${r(b2.y - ny * tick)}L${r(b2.x + nx * tick)} ${r(b2.y + ny * tick)}" class="dl"/>`);
-        dm.el.style.left = `${r((a2.x + b2.x) / 2 + nx * 13)}px`;
-        dm.el.style.top = `${r((a2.y + b2.y) / 2 + ny * 13)}px`;
+        const bb = band();
+        const lw = (dm.el.offsetWidth || 60) / 2, lh = (dm.el.offsetHeight || 20) / 2;
+        dm.el.style.left = `${r(Math.max(bb.x0 + lw, Math.min(bb.x1 - lw, (a2.x + b2.x) / 2 + nx * 13)))}px`;
+        dm.el.style.top = `${r(Math.max(bb.y0 + lh, Math.min(bb.y1 - lh, (a2.y + b2.y) / 2 + ny * 13)))}px`;
       }
     }
     // Only touch the DOM when the drawing actually changed: this runs on every rendered frame.
@@ -887,7 +917,7 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   let holdLabels = false;
   let playTimer = 0;
   let fade = null; // { t0, entries }: the step's highlight fading out after the parts have landed
-  let insets = { top: insets0?.top || 0, bottom: insets0?.bottom || 0 }; // px covered by the page's own panels
+  let insets = { top: insets0?.top || 0, bottom: insets0?.bottom || 0, end: insets0?.end || 0 }; // px covered by the page's own panels and buttons
   controls.autoRotateSpeed = 0.8;
   const spin = (on) => { controls.autoRotate = !!on && !reduce && current === Infinity; dirty = true; };
   controls.addEventListener('start', () => { if (controls.autoRotate) controls.autoRotate = false; });
@@ -1198,6 +1228,12 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
     return true;
   };
   const dir0 = () => camera.position.clone().sub(controls.target).normalize();
+  /** How much smaller than the free area the part must be drawn for its labels to fit beside it. */
+  const labelMargin = () => {
+    const b = band();
+    const room = Math.min(Math.max(80, b.y1 - b.y0), Math.max(80, b.x1 - b.x0));
+    return Math.min(3.4, Math.max(1.3, room / Math.max(56, room - 2 * 72)));
+  };
 
   /** The part on its own, large and turning slowly, with the dimensions its record carries. */
   const inspectOn = (partId) => {
@@ -1218,7 +1254,9 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
     setLabels([]);
     clearOverlay();
     root.updateMatrixWorld(true);
-    const { center, dist } = fitPoints(cornersOf([node]), dir0(), camera, { frac: visFrac(), margin: 1.35, minR: 2 });
+    // Large, but with room left for the dimension labels: they stand about 70 px clear of the part,
+    // so the part itself gets the free area less that much on each side.
+    const { center, dist } = fitPoints(cornersOf([node]), dir0(), camera, { frac: visFrac(), margin: labelMargin(), minR: 2 });
     flyTo({ pos: center.clone().addScaledVector(dir0(), clampDist(dist)).toArray(), target: center.toArray() });
     buildDims(list[0].part, node);
     // Turning slowly shows every face; with "reduce motion" it simply stands still.
@@ -1298,11 +1336,11 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       flyTo(fitted(current === Infinity ? scn.overview : scn.cameras?.[stepId] || scn.overview), instantCamera);
       if (animate) playTimer = setTimeout(playStep, instantCamera ? 50 : 450);
     },
-    /** Keep the model clear of the page's own panels (px from the top and from the bottom of the view). */
-    setInsets(top = 0, bottom = 0, { refit = true } = {}) {
+    /** Keep the model clear of the page's own panels and buttons (px from each edge of the view). */
+    setInsets(top = 0, bottom = 0, { refit = true, end = insets.end } = {}) {
       const big = Math.abs(insets.top - top) > 24 || Math.abs(insets.bottom - bottom) > 24;
-      if (Math.abs(insets.top - top) < 2 && Math.abs(insets.bottom - bottom) < 2) return;
-      insets = { top, bottom };
+      if (Math.abs(insets.top - top) < 2 && Math.abs(insets.bottom - bottom) < 2 && insets.end === end) { dirty = true; return; }
+      insets = { top, bottom, end };
       applyOffset();
       dirty = true;
       if (!refit || !big) return;

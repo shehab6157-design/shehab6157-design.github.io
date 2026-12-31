@@ -299,7 +299,7 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 button.chip, a.chip { border: 1px solid var(--line); background: var(--surface); color: var(--text-2); cursor: pointer; text-decoration: none; min-height: 34px; padding: 4px 12px; font-size: 14px; }
 button.chip:hover, a.chip:hover { border-color: var(--brand); color: var(--brand-strong); background: var(--brand-soft); }
 button.chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
-.code { font-family: var(--mono); font-feature-settings: "zero" 1; font-variant-numeric: slashed-zero; font-weight: 600; letter-spacing: .01em; }
+.code { font-family: var(--mono); font-feature-settings: "zero" 1; font-variant-numeric: slashed-zero; font-weight: 600; letter-spacing: .01em; white-space: nowrap; unicode-bidi: isolate; }
 .code-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line); font-family: var(--mono); font-feature-settings: "zero" 1; font-size: 13.5px; font-weight: 600; color: var(--text); white-space: nowrap; }
 .code-pill.big { font-size: 20px; padding: 4px 12px; border-radius: 10px; }
 .code-pill .t { font-family: var(--font); font-weight: 600; font-size: 11.5px; color: var(--text-3); }
@@ -831,7 +831,7 @@ dialog.dlg.sheet { max-width: 100vw; grid-template-columns: minmax(0, 1fr); }
 /* ---------- Languages: right-to-left pages, codes that never reorder, the language picker ---------- */
 /* A part code, size or torque is always read left to right, also inside Hebrew or Arabic text. */
 span.code, b.code, a.code, bdi[dir="ltr"], .code-pill { unicode-bidi: isolate; direction: ltr; }
-.nobr { white-space: nowrap; }
+.nobr { white-space: nowrap; unicode-bidi: isolate; }
 td.code, h3.code, div.code { unicode-bidi: plaintext; }
 [dir="rtl"] .ico.flip, [dir="rtl"] .flip-arrow { transform: scaleX(-1); display: inline-block; }
 [dir="rtl"] .gauge-stage, [dir="rtl"] .viewer canvas, [dir="rtl"] .binlabel svg { direction: ltr; }
@@ -945,6 +945,7 @@ body.immersive { overflow: hidden; }
 .s-dots .dot svg { width: 17px; height: 17px; }
 .s-dots .dot[aria-current] { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); transform: scale(1.08); }
 .s-panel { position: absolute; z-index: 5; inset-inline: 0; bottom: 0; margin: 0 auto; max-width: 720px; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--line); border-bottom: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -10px 40px -12px rgb(0 0 0 / .25); display: grid; gap: 12px; max-height: 72vh; overflow-y: auto; animation: sp-in .32s cubic-bezier(.2, .8, .2, 1); }
+.s-panel[data-view="part"] { max-height: 45vh; gap: 10px; }
 @media (min-width: 760px) { .s-panel { bottom: 16px; border-radius: 22px; border-bottom: 1px solid var(--line); } }
 @keyframes sp-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .s-panel h1 { font-size: 24px; line-height: 1.2; }
@@ -1006,10 +1007,11 @@ body.immersive { overflow: hidden; }
 
 /* ---------- 3D guide: part details, code tags and zoom ---------- */
 /* The tool rail: zoom, reset and the code tags, clear of the step dots and the panel. */
-.s-tools { position: absolute; z-index: 4; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); display: grid; gap: 8px; }
+.s-tools { position: absolute; z-index: 4; inset-inline-end: 12px; top: calc(104px + env(safe-area-inset-top)); display: grid; gap: 8px; }
 .s-tools .sbtn { width: 40px; height: 40px; }
 .s-tools .sbtn[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
-@media (max-height: 560px) { .s-tools { top: calc(64px + env(safe-area-inset-top)); transform: none; grid-auto-flow: column; } }
+/* A short screen leaves the card more room, so the rail folds into two columns to stay clear of it. */
+@media (max-height: 760px) { .s-tools { grid-template-columns: repeat(2, auto); gap: 6px; } }
 
 /* "Tap a part to see it up close", once. */
 .sp-hint { display: flex; align-items: center; gap: 8px; text-align: start; padding: 8px 12px; border-radius: 12px; border: 1px dashed var(--brand); background: color-mix(in srgb, var(--brand) 9%, var(--surface)); color: var(--brand); font-weight: 650; font-size: 14px; cursor: pointer; }
@@ -1028,16 +1030,6 @@ body.immersive { overflow: hidden; }
 .sp-part.warning { border-color: var(--warn); }
 
 /* The detail card. */
-.sp-warn.critical { background: color-mix(in srgb, var(--bad) 13%, var(--surface)); color: var(--bad); }
-.sp-warn.warning { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); color: var(--warn); }
-.sp-warn b { font-weight: 800; }
-.pc-codes h3 { font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-3); margin-bottom: 6px; }
-.pc-codes ul { list-style: none; padding: 0; display: grid; gap: 4px; max-height: 148px; overflow: auto; }
-.pc-codes li { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; }
-.pc-codes .code { font-size: 14px; font-weight: 700; }
-.pc-codes .k { color: var(--text-3); font-size: 12px; font-weight: 600; }
-.btn.block { width: 100%; justify-content: center; min-height: 50px; font-size: 16px; }
-.btn.block svg:last-child { margin-inline-start: auto; }
 
 /* Look-alikes side by side, with the difference named. */
 .pc-twins { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
@@ -1066,6 +1058,33 @@ body.immersive { overflow: hidden; }
 .vring.warn { border-color: var(--warn); color: var(--warn); }
 .vring.bad { border-color: var(--bad); color: var(--bad); }
 .vdim { position: absolute; transform: translate(-50%, -50%); padding: 2px 7px; border-radius: 7px; background: var(--brand); color: var(--brand-ink); font-size: 11.5px; font-weight: 750; white-space: nowrap; box-shadow: 0 1px 6px rgb(0 0 0 / .2); }
+
+/* The part card, kept short: a name, one row of facts, two ways in. */
+.sp-partcard .sp-head h2 { font-size: 17px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sp-partcard .sp-head .sbtn { width: 38px; height: 38px; }
+.pc-row { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.pc-row::-webkit-scrollbar { display: none; }
+.pc-row .pic { flex: none; width: 56px; height: 40px; display: grid; place-items: center; }
+.pc-row .pic svg, .pc-row .pic img { max-width: 56px; max-height: 40px; display: block; object-fit: contain; }
+.pc-row .code { flex: none; font-size: 15px; font-weight: 800; }
+.pc-row .code.sz { font-size: 14px; font-weight: 650; color: var(--text-2); }
+.pc-row .chip { flex: none; }
+.pc-acts { display: flex; gap: 10px; }
+.pc-acts .btn { flex: 1; min-width: 0; min-height: 48px; font-size: 15px; justify-content: center; }
+.pc-acts .btn svg { flex: none; }
+
+/* A finding: one line here, the words in the sheet. */
+.sp-flag { display: flex; align-items: center; gap: 8px; width: 100%; text-align: start; padding: 8px 12px; border-radius: 12px; border: 0; font-weight: 700; font-size: 14px; cursor: pointer; }
+.sp-flag span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-flag svg { width: 19px; height: 19px; flex: none; }
+.sp-flag.critical { background: color-mix(in srgb, var(--bad) 13%, var(--surface)); color: var(--bad); }
+.sp-flag.warning { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); color: var(--warn); }
+
+/* The codes list reads as a list wherever it appears. */
+.s-sheet ul.pc-codes { list-style: none; padding: 0; display: grid; gap: 4px; }
+.s-sheet ul.pc-codes li { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+.s-sheet ul.s-sheet .warnbox .t { font-weight: 700; }
+.s-sheet .warnbox div { display: grid; gap: 4px; }
 
 /* ---------- Fewer words: pictures first, details when asked ---------- */
 .home2, .dev2 { display: grid; gap: 22px; }

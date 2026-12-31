@@ -1,7 +1,7 @@
 // The 3D guide: the whole product in 3D, then one step at a time. Numbered spots show where to
 // start and in which order the parts go in; the parts fly into place. Tap a part (on the model or
 // in the list) and the camera flies to it. Words stay hidden until the worker asks for them.
-import { html, th, raw, icon, toast } from '../ui.js';
+import { html, th, raw, rich, icon, toast } from '../ui.js';
 import { t, getLanguage } from '../core/i18n.js';
 import { stepText, partText } from '../core/content.js';
 import { stepParts, torqueText, CODE_TYPES } from '../core/model.js';
@@ -106,24 +106,29 @@ export default async function show({ app, params, navigate }) {
     </div>`;
   };
 
+  /**
+   * The card over the model, kept short on purpose: the name, one row of facts, and the two ways in.
+   * A finding is one line here; its words, and every code the part goes by, live in the sheet.
+   */
   const partPanel = (p, sp) => {
     const pt = partText(p, app.lib);
-    const codes = allCodes(p);
     const fs = idx >= 0 ? findingsFor(steps[idx].id, p.id) : [];
+    const worst = worstOf(fs);
+    const tq = torqueText(sp?.torque || p.torque);
     return html`<div class="sp-partcard">
       <div class="sp-head"><button type="button" class="sbtn" id="sUnfocus" aria-label="${idx < 0 ? t('Back') : t('Back to the step')}">${icon(rtl() ? 'chevronRight' : 'chevronLeft')}</button><h2 dir="auto">${pt.name}</h2></div>
-      ${fs.map((f) => html`<div class="sp-warn ${f.severity}">${sevIcon(f.severity)}<span dir="auto"><b>${CHECKS[f.check]?.label || f.check}.</b> ${f.title}</span></div>`)}
-      <div class="pc-main">
-        <div class="pic big">${picOf(p)}</div>
-        ${facts(p, sp)}
+      ${worst ? html`<button type="button" class="sp-flag ${worst}" id="sFlag">${sevIcon(worst)}<span dir="auto">${fs.length > 1 ? t('{n} findings on this part', { n: fs.length }) : CHECKS[fs[0].check]?.label || fs[0].check}</span>${icon(rtl() ? 'chevronLeft' : 'chevronRight')}</button>` : ''}
+      <div class="pc-row">
+        <span class="pic">${picOf(p)}</span>
+        <b class="code" dir="ltr">${p.id}</b>
+        ${sizeLabel(p) ? html`<span class="code sz" dir="ltr">${sizeLabel(p)}</span>` : ''}
+        ${sp ? html`<span class="chip" dir="ltr">${qty(sp.qty)}</span>` : ''}
+        ${tq ? html`<span class="chip" dir="ltr">${tq}</span>` : ''}
       </div>
-      <div class="pc-codes">
-        <h3>${t('The bin may read')}</h3>
-        <ul>${codes.map((a) => html`<li><span class="code" dir="ltr">${a.code}</span><span class="k">${CODE_TYPES[a.type] || a.type}${a.source ? html` · <span dir="auto">${a.source}</span>` : ''}</span></li>`)}</ul>
+      <div class="pc-acts">
+        <button type="button" class="btn" id="sAlone" aria-pressed="${inspecting ? 'true' : 'false'}">${icon('ruler')}${inspecting ? t('Back to its place') : t('See it alone')}</button>
+        <button type="button" class="btn primary" id="sMore">${icon('info')}${t('More details')}</button>
       </div>
-      <button type="button" class="btn block" id="sAlone" aria-pressed="${inspecting ? 'true' : 'false'}">${icon('ruler')}${inspecting ? t('Back to its place') : t('See it alone')}</button>
-      <button type="button" class="btn block primary" id="sMore">${icon('info')}${t('More details')}${icon(rtl() ? 'chevronLeft' : 'chevronRight')}</button>
-      <div class="sp-nav"><a class="btn sm ghost" href="${partHref(p.id)}">${icon('parts')}${t('Part page')}</a><button type="button" class="btn grow" id="sUnfocus2">${idx < 0 ? t('Back') : t('Back to the step')}</button></div>
     </div>`;
   };
 
@@ -139,10 +144,13 @@ export default async function show({ app, params, navigate }) {
       ${sizeLabel(q) ? html`<span class="code" dir="ltr">${sizeLabel(q)}</span>` : ''}
       <span class="diff" dir="auto">${diff || t('this one')}</span>
     </div>`;
+    const codes = allCodes(p);
     return html`<div class="sh-head"><h3 dir="auto">${pt.name}</h3><button type="button" class="sbtn" data-close aria-label="${t('Close')}">${icon('x')}</button></div>
       <div class="sh-body">
+        ${fs.map((f) => html`<div class="warnbox ${f.severity === 'critical' ? 'warning' : 'caution'}">${sevIcon(f.severity)}<div><p class="t"><b>${CHECKS[f.check]?.label || f.check}.</b> ${rich(f.title)}</p><p dir="auto">${rich(f.detail)}</p>${f.suggestion ? html`<p dir="auto"><b>${t('What to do:')} </b>${rich(f.suggestion)}</p>` : ''}</div></div>`)}
+        <h4>${t('The bin may read')}</h4>
+        <ul class="pc-codes">${codes.map((a) => html`<li><span class="code" dir="ltr">${a.code}</span><span class="k">${CODE_TYPES[a.type] || a.type}${a.source ? html` · <span dir="auto">${a.source}</span>` : ''}</span></li>`)}</ul>
         <div class="pc-main"><div class="pic big">${picOf(p)}</div>${facts(p, sp)}</div>
-        ${fs.map((f) => html`<div class="warnbox ${f.severity === 'critical' ? 'warning' : 'caution'}">${sevIcon(f.severity)}<span dir="auto"><b>${CHECKS[f.check]?.label || f.check}.</b> ${f.title}</span></div>`)}
         ${pt.function ? html`<h4>${t('What it does')}</h4><p dir="auto">${pt.function}</p>` : ''}
         ${pt.why ? html`<h4>${t('Why this one')}</h4><p dir="auto">${pt.why}</p>` : ''}
         ${pt.ifWrong ? html`<h4>${t('If it is the wrong one')}</h4><p class="bad" dir="auto">${pt.ifWrong}</p>` : ''}
@@ -200,15 +208,22 @@ export default async function show({ app, params, navigate }) {
       const s3d = root.querySelector('#s3d');
       const insets = () => {
         const box = s3d.getBoundingClientRect();
-        return [Math.max(0, dotsEl.getBoundingClientRect().bottom - box.top + 6), Math.max(0, box.bottom - panel.getBoundingClientRect().top + 6)];
+        const rail = root.querySelector('#sTools');
+        const railBox = rail && !rail.hidden ? rail.getBoundingClientRect() : null;
+        return {
+          top: Math.max(0, dotsEl.getBoundingClientRect().bottom - box.top + 6),
+          bottom: Math.max(0, box.bottom - panel.getBoundingClientRect().top + 6),
+          end: railBox ? Math.max(0, Math.round(railBox.width) + 24) : 0,
+        };
       };
-      const fitPanels = (refit) => { if (viewer) viewer.setInsets(...insets(), { refit }); };
+      const fitPanels = (refit) => { if (!viewer) return; const i = insets(); viewer.setInsets(i.top, i.bottom, { refit, end: i.end }); };
       const closeSheet = () => { sheet.hidden = true; sheet.innerHTML = ''; };
       const openSheet = (body) => { sheet.innerHTML = String(body); sheet.hidden = false; sheet.scrollTop = 0; sheet.querySelector('[data-close]')?.focus(); };
       const paint = () => {
         focusedPart = null;
         inspecting = false;
         panel.innerHTML = String(idx < 0 ? overviewPanel() : stepPanel());
+        panel.dataset.view = idx < 0 ? 'overview' : 'step';
         viewer?.setFlags(partFlags());
         dotsEl.innerHTML = String(dots());
         dotsEl.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -236,7 +251,8 @@ export default async function show({ app, params, navigate }) {
         app.context = { ...app.context, partId: id };
         closeSheet();
         panel.innerHTML = String(partPanel(p, sp));
-        fitPanels(false);
+        panel.dataset.view = 'part';
+        fitPanels(true);
         if (viewer && !viewer.focus(id)) toast(t('This part is not in the 3D model.'), '', 2500);
       };
       const repaintPart = () => {
@@ -244,7 +260,8 @@ export default async function show({ app, params, navigate }) {
         if (!p) return;
         const sp = idx >= 0 ? stepParts(app.index, steps[idx]).find((x) => x.part?.id === focusedPart) : null;
         panel.innerHTML = String(partPanel(p, sp));
-        fitPanels(false);
+        panel.dataset.view = 'part';
+        fitPanels(true);
       };
       /** The part on its own with its dimensions, or back to it in its place. */
       const toggleAlone = () => {
@@ -266,12 +283,12 @@ export default async function show({ app, params, navigate }) {
         else if (b.id === 'sInfo' || b.hasAttribute('data-info')) openSheet(infoSheet());
         else if (b.id === 'sHint') { dismissHint(); paint(); fitPanels(true); }
         else if (b.id === 'sAlone') toggleAlone();
-        else if (b.id === 'sMore') {
+        else if (b.id === 'sMore' || b.id === 'sFlag') {
           const p = app.index.parts.get(focusedPart);
           if (p) openSheet(partSheet(p, idx >= 0 ? stepParts(app.index, steps[idx]).find((x) => x.part?.id === focusedPart) : null));
         }
         else if (b.id === 'sExplode') { exploded = !exploded; b.setAttribute('aria-pressed', String(exploded)); viewer?.setExploded(exploded); }
-        else if (b.id === 'sUnfocus' || b.id === 'sUnfocus2') unfocus();
+        else if (b.id === 'sUnfocus') unfocus();
         else if (b.dataset.part) { dismissHint(); focusPart(b.dataset.part); }
       });
       dotsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(+b.dataset.go); });
@@ -311,14 +328,14 @@ export default async function show({ app, params, navigate }) {
       import('../viewer3d.js').then(({ createViewer }) => {
         const el = root.querySelector('#s3d');
         if (!el?.isConnected) return;
-        const [top, bottom] = insets();
-        viewer = dev.scene ? createViewer(el, { app, device: dev, mode: idx < 0 ? 'overview' : 'step', hotspots: true, autoRotate: true, insets: { top, bottom }, onPick: (p) => focusPart(p.id) }) : null;
+        viewer = dev.scene ? createViewer(el, { app, device: dev, mode: idx < 0 ? 'overview' : 'step', hotspots: true, autoRotate: true, insets: insets(), onPick: (p) => focusPart(p.id) }) : null;
         if (viewer) {
           try { for (const [id, url] of viewer.thumbnails()) pics.set(id, url); } catch { /* drawings stay */ }
           if (pics.size && idx >= 0 && !focusedPart) paint();
           if (idx >= 0) viewer.setStep(steps[idx].id, { instantCamera: true });
           viewer.setFlags(partFlags());
           tools.hidden = false;
+          fitPanels(true); // now that the tool rail is on screen, it gets its own margin
           // The panel grows and shrinks (warnings, "More details"): keep the model in the space above it.
           ro = new ResizeObserver(() => fitPanels(true));
           ro.observe(panel);

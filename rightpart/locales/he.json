@@ -154,6 +154,7 @@
   "{n, plural, one {The # number or code in this answer is in the records it cites.} other {All # numbers and codes in this answer are in the records it cites.}}": "{n, plural, one {המספר או הקוד שבתשובה הזו מופיע ברשומות שהיא מצטטת.} other {כל # המספרים והקודים שבתשובה הזו מופיעים ברשומות שהיא מצטטת.}}",
   "{n} codes in all": "{n} קודים בסך הכול",
   "{n} critical": "{n} קריטיות",
+  "{n} findings on this part": "{n} ממצאים על החלק הזה",
   "{n} found": "נמצאו {n}",
   "{n} kinds of mistakes": "{n} סוגי טעויות",
   "{n} mm": "{n} מ\"מ",
