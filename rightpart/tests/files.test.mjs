@@ -3,14 +3,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const sw = readFileSync(join(root, 'sw.js'), 'utf8');
 const shell = [...sw.matchAll(/^\s+'([^']+)',$/gm)].map((m) => m[1]);
 
 function walk(dir) {
   return readdirSync(join(root, dir)).flatMap((f) => {
-    const p = join(dir, f);
+    const p = `${dir}/${f}`;
     return statSync(join(root, p)).isDirectory() ? walk(p) : [p];
   });
 }
