@@ -19,7 +19,7 @@ The demo library has two **fictional** products: a bench-top console, the *Nova-
 | **3D guide, few words** | The whole product turns in 3D. Press Start and each step shows only its parts: they fly into place, and numbered spots appear as they land (the red, pulsing **1** is where to start). Tap a part, on the model or in the strip of 3D pictures, and the camera flies to it while everything else turns to glass; the words (what it does, why, what goes wrong, tool, codes) open only when asked. Swipe or tap the numbers to move between steps. |
 | **Build guide** | Each step: which parts, how many, torque, tools, how, why, what to check, in a text view for learning and a build mode with bin scanning. The 3D model is generated from the library (an M3 x 10 is really 10 mm long). |
 | **Learn and Build modes** | Learn: explanations and "More about this part". Build: scan or type the bin code before fitting; wrong part = red stop with the reason; a critical issue needs a recorded supervisor decision; everything goes into a build record. |
-| **Integrity check** | BOM vs instructions vs change history vs part records: likely wrong part in a step, one code for two parts, unknown codes, retired parts, quantity mismatches, revision mismatch, old codes, codes that spell a different size, duplicates, look-alikes on the same device, missing torque. |
+| **Integrity check** | BOM vs instructions vs change history vs part records: likely wrong part in a step, **the right part in the wrong place** (quantities add up per device, so swapped places pass every count — the BOM line's *where* text is matched to the step), one code for two parts, unknown codes, retired parts, quantity mismatches, revision mismatch, old codes, codes that spell a different size, duplicates, look-alikes on the same device, missing torque, **a step torque the part record disagrees with**. Where a BOM line's place cannot be matched to a step, the check says *totals match, places not checked* instead of giving an all-clear. |
 | **Health check** | One page that answers "can we trust our documents to put the right part into every unit?": a score out of 100 that can be redone by hand, the findings built into every unit, what to fix first, a cost estimate from the company's own two numbers (units built a year, cost to correct one unit) counted from the engineering change the instructions missed, and a report to print, save as PDF or share. Worked out on the device. |
 | **Identify a loose part** | Lay it on the screen and measure it (calibrated with a bank card), photograph it (the identifier learns your parts on the device), or scan any code. |
 | **Bin labels** | 100 by 50 mm, Code 128 barcode, every code the part goes by, a "NOT M3 x 10" warning, and the part's outline at actual size. |
@@ -123,7 +123,7 @@ So that anyone can redo it by hand (the rules are in `js/core/health.js`, and th
 
 90 and above is *Healthy*, 70 to 89 *Needs attention*, 50 to 69 *At risk*, below 50 *Critical*.
 
-*Built into every unit* means a critical finding that, if the BOM is right, every unit made from those instructions carries: the wrong part, a part the BOM does not list, the wrong number of fasteners, or a retired part. The cost estimate multiplies the company's own units a year by its own cost to correct one unit, and counts the units since the date of the engineering change the instructions missed. It is arithmetic on the documents, not a prediction: it assumes a steady build rate, leaves out scrap, delays, complaints and recalls, and if the BOM is the document that is wrong, the units are fine. The demo's numbers are examples and are marked as such; a company's own space starts empty.
+*Built into every unit* means a critical finding that, if the BOM is right, every unit made from those instructions carries: the wrong part, the right part in the wrong place, a part the BOM does not list, the wrong number of fasteners, or a retired part. The cost estimate multiplies the company's own units a year by its own cost to correct one unit, and counts the units since the date of the engineering change the instructions missed. It is arithmetic on the documents, not a prediction: it assumes a steady build rate, leaves out scrap, delays, complaints and recalls, and if the BOM is the document that is wrong, the units are fine. The demo's numbers are examples and are marked as such; a company's own space starts empty.
 
 ## Before using it with real data
 
@@ -153,6 +153,7 @@ js/core/              pure logic, runs in the browser and in Node tests
   model.js            the index: every code -> one part, search, where-used
   lookalike.js        similarity of fasteners and the difference in words
   audit.js            the integrity check
+  verdict.js          what a scan at a step means: right part, wrong part, or one the documents disagree about
   health.js           the health score, what is built into every unit, and the cost estimate
   importer.js         CSV / JSON import, including steps
   code128.js, csv.js, dims.js

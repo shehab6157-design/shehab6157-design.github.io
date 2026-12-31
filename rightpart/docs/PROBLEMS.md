@@ -69,7 +69,7 @@ A digital system is only as good as its steps, and nobody has time to rewrite hu
 An engineering change updates the BOM; the work instruction is never updated; the old part keeps being fitted.
 
 - **Seen elsewhere:** The Nova-1 demo shows this with made-up data: step 7 still fits the screw that an engineering change replaced.
-- **Handled today:** The integrity check compares BOM, steps and change history, flags the step, names the change it missed, and stops the operator at the bench.
+- **Handled today:** The integrity check compares BOM, steps and change history, flags the step, names the change it missed, and stops the operator at the bench. It also catches the drift that every count hides: the right parts fitted in the wrong places, where the totals per device still add up exactly, by matching the place written on each BOM line to a step. Where a place cannot be matched it says so rather than giving an all-clear.
 - **Still open:** Read BOMs and changes straight from the ERP or PLM so the check runs on every change, not only when someone imports.
 
 ### Messy master data

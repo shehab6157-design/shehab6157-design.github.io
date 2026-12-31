@@ -36,16 +36,17 @@ export const bandOf = (score) => Object.values(BANDS).find((b) => score >= b.min
 
 /**
  * Critical findings that, if the BOM is right, are built into every unit made from these
- * instructions: the wrong part, a part the BOM does not list, the wrong number of fasteners,
- * a retired part.
+ * instructions: the wrong part, the right part in the wrong place, a part the BOM does not list,
+ * the wrong number of fasteners, a retired part.
  */
-export const SYSTEMATIC = new Set(['likely-substitution', 'steps-not-in-bom', 'bom-qty', 'obsolete-part']);
+export const SYSTEMATIC = new Set(['likely-substitution', 'wrong-place', 'steps-not-in-bom', 'bom-qty', 'obsolete-part']);
 
 export const THEMES = localize({
-  wrong: { label: N_('Steps against the BOM'), checks: ['likely-substitution', 'steps-not-in-bom', 'bom-not-in-steps', 'bom-qty', 'obsolete-part', 'unknown-code', 'rev-mismatch', 'no-bom', 'draft-steps'] },
+  wrong: { label: N_('Steps against the BOM'), checks: ['likely-substitution', 'wrong-place', 'places-not-checked', 'steps-not-in-bom', 'bom-not-in-steps', 'bom-qty', 'obsolete-part', 'unknown-code', 'rev-mismatch', 'no-bom', 'draft-steps'] },
   codes: { label: N_('Codes and part records'), checks: ['code-collision', 'legacy-code', 'duplicate-part', 'spec-conflict'] },
   lookalikes: { label: N_('Look-alike parts'), checks: ['lookalike-in-device'] },
-  missing: { label: N_('Missing information'), checks: ['missing-torque', 'missing-details'] },
+  torque: { label: N_('Torque values'), checks: ['missing-torque', 'torque-mismatch'] },
+  missing: { label: N_('Missing information'), checks: ['missing-details'] },
   translations: { label: N_('Translations'), checks: ['translation-numbers', 'translation-outdated', 'translation-unchecked'] },
 }, ['label']);
 

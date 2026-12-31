@@ -28,6 +28,8 @@ export function verdict(h) {
   if (n) return { cls: 'bad', head: t('{n, plural, one {# finding is built into every unit} other {# findings are built into every unit}}', { n }), text: t('If the BOM is right, every unit built from these instructions carries it. Nobody at the bench can see it: the step and the part look correct.') };
   if (h.critical) return { cls: 'bad', head: t('{n, plural, one {# critical finding: a wrong part can be fitted} other {# critical findings: a wrong part can be fitted}}', { n: h.critical }), text: t('Fix it before anyone builds from these documents.') };
   if (h.warning) return { cls: 'warn', head: t('Nothing critical was found'), text: t('{n, plural, one {# warning is worth a look before it turns into a mix-up.} other {# warnings are worth a look before they turn into mix-ups.}}', { n: h.warning }) };
+  // Matching totals are not an all-clear while a part could still sit in the wrong place.
+  if (h.checks?.find((c) => c.id === 'places-not-checked')?.found) return { cls: 'warn', head: t('Totals match, places not checked'), text: t('Nothing critical was found, but the check could not work out which step some BOM lines belong to, so it could not confirm that every part goes where the BOM puts it.') };
   return { cls: 'ok', head: t('Nothing to report'), text: t('The codes, BOMs and instructions agree.') };
 }
 

@@ -244,3 +244,24 @@ export function torqueText(t) {
   if (!t || t.value == null) return '';
   return `${t.value} ${t.unit || 'N·m'}${t.tolerance ? ' ' + t.tolerance : ''}`;
 }
+
+// How a torque unit is written varies ("N·m", "Nm", "N-m", "in·lb", "lbf-in"); the value does not.
+const TORQUE_IN_NM = { nm: 1, newtonmetre: 1, newtonmeter: 1, ncm: 0.01, inlb: 0.112984829, lbin: 0.112984829, lbfin: 0.112984829, ftlb: 1.355817948, lbft: 1.355817948, lbfft: 1.355817948, ozin: 0.00706155, ozfin: 0.00706155, kgfcm: 0.0980665, kgcm: 0.0980665 };
+export const torqueUnit = (u) => String(u ?? 'N·m').toLowerCase().replace(/[^a-z]/g, '') || 'nm';
+/** A torque in N·m, for comparing two records. null when the unit is not one we know. */
+export function torqueNm(tq) {
+  const v = tq && typeof tq.value === 'number' && isFinite(tq.value) ? tq.value : null;
+  if (v == null) return null;
+  const factor = TORQUE_IN_NM[torqueUnit(tq.unit)];
+  return factor == null ? null : v * factor;
+}
+/**
+ * Whether two torque records give the same value. A tolerance is not part of the value.
+ * An unfamiliar unit is only ever compared with the same unit, so nothing is converted by guess.
+ */
+export function sameTorque(a, b) {
+  if (!a || !b || a.value == null || b.value == null) return true; // nothing to compare
+  const na = torqueNm(a), nb = torqueNm(b);
+  if (na != null && nb != null) return Math.abs(na - nb) < 1e-6;
+  return torqueUnit(a.unit) === torqueUnit(b.unit) && Math.abs(a.value - b.value) < 1e-6;
+}

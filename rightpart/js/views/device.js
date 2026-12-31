@@ -37,6 +37,12 @@ export default async function deviceView({ app, params, navigate, query }) {
   for (const [id, e] of stepQty) kitMap.set(id, { part: app.index.parts.get(id), qty: e.ar ? t('qty::A/R') : `×${e.qty}` });
   if (!kitMap.size) for (const l of dev.bom?.lines || []) { const r = resolveCode(app.index, l.code); if (r.part) kitMap.set(r.part.id, { part: r.part, qty: `×${l.qty}` }); }
   const kit = [...kitMap.values()].filter((k) => k.part);
+  // Totals are not the whole story: a part can be fitted in the place the BOM gives its look-alike,
+  // and then every total still adds up. The integrity check says which places are wrong, and which
+  // ones it could not match to a step at all.
+  const devFindings = app.audit.findings.filter((f) => f.deviceId === dev.id);
+  const wrongPlace = new Set(devFindings.filter((f) => f.check === 'wrong-place').flatMap((f) => f.parts));
+  const placesUnchecked = devFindings.some((f) => f.check === 'places-not-checked');
   const bomRows = (dev.bom?.lines || []).map((l) => {
     const r = resolveCode(app.index, l.code);
     const sq = r.part ? stepQty.get(r.part.id) : null;
@@ -45,6 +51,7 @@ export default async function deviceView({ app, params, navigate, query }) {
     if (r.status !== 'unique') status = 'bad';
     else if (!sq) status = 'bad';
     else if (n != null && !sq.ar && sq.qty !== n) status = 'bad';
+    else if (wrongPlace.has(r.part.id)) status = 'bad';
     return { l, r, sq, status };
   });
   const disagree = bomRows.filter((r) => r.status !== 'ok').length;
@@ -96,8 +103,8 @@ export default async function deviceView({ app, params, navigate, query }) {
       </section>` : html`<div class="empty">${th('No steps yet. {write} or import them from a spreadsheet on {setup}.', { write: html`<a href="#/editor/${encodeURIComponent(dev.id)}">${t('Write them')}</a>`, setup: html`<a href="#/setup">${t('Set up this company')}</a>` })}</div>`}
 
       <div class="folds">
-        ${fold('bom', 'layers', t('Bill of materials, rev {rev}', { rev: dev.bom?.rev || '?' }), html`<span class="chip ${disagree ? 'bad' : 'ok'}">${disagree ? icon('alert') : icon('check')}${disagree ? disagree : (dev.bom?.lines || []).length}</span>`, html`
-          <p class="small muted">${disagree ? t('{n, plural, one {# line disagrees with the steps} other {# lines disagree with the steps}}', { n: disagree }) : t('Matches the steps')}</p>
+        ${fold('bom', 'layers', t('Bill of materials, rev {rev}', { rev: dev.bom?.rev || '?' }), html`<span class="chip ${disagree ? 'bad' : placesUnchecked ? 'warn' : 'ok'}">${disagree ? icon('alert') : placesUnchecked ? icon('info') : icon('check')}${disagree ? disagree : (dev.bom?.lines || []).length}</span>`, html`
+          <p class="small muted">${disagree ? t('{n, plural, one {# line disagrees with the steps} other {# lines disagree with the steps}}', { n: disagree }) : placesUnchecked ? t('The totals match the steps. The places could not be checked: see the integrity check.') : t('Matches the steps')}</p>
           <div class="tbl-wrap"><table class="tbl">
             <thead><tr><th>${t('Item')}</th><th>${t('Code on the BOM')}</th><th>${t('Part')}</th><th>${t('BOM qty')}</th><th>${t('In the steps')}</th><th></th></tr></thead>
             <tbody>${bomRows.map(({ l, r, sq, status }) => html`<tr class="${status === 'bad' ? 'flag' : ''}">

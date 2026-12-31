@@ -6,6 +6,7 @@
 // Pure module: no DOM.
 
 import { search, resolveCode, stepParts, whereUsed, torqueText, otherCodes, normCode, CODE_TYPES, qtyNumber } from './model.js';
+import { DISPUTES } from './verdict.js';
 import { decodeDesignation, summarizeDecoded } from './decode.js';
 import { findLookalikes, compareParts, shortDifference } from './lookalike.js';
 import { sizeLabel, isFastener, CATEGORY_PLURALS } from './dims.js';
@@ -151,8 +152,9 @@ function stepFindings(audit, dev, st) {
   return (audit.byStep.get(`${dev.id}/${st.id}`) || []).filter((f) => f.severity !== 'info');
 }
 
+/** The BOM and the instructions disagree about a part here: the wrong part, or the right one in the wrong place. */
 function substitutionLine(audit, dev, st, index) {
-  const f = stepFindings(audit, dev, st).find((x) => x.check === 'likely-substitution');
+  const f = stepFindings(audit, dev, st).find((x) => DISPUTES.includes(x.check));
   if (!f) return null;
   const bomPart = index.parts.get(f.parts[0]);
   const stepPart = index.parts.get(f.parts[1]);
@@ -219,13 +221,19 @@ function answerHow(ctx) {
 }
 
 function answerTorque(ctx, parts) {
-  const { index, dev, step } = ctx;
+  const { index, audit, dev, step } = ctx;
   const out = [];
   const sources = [];
   if (step && (!parts.length || parts.every((p) => stepParts(index, step.step).some((x) => x.part?.id === p.id)))) {
     const sps = stepParts(index, step.step).filter((x) => x.part && (!parts.length || parts.some((p) => p.id === x.part.id)) && x.part.category !== 'washer' && isFastener(x.part));
-    for (const sp of sps) out.push(sp.torque ? `${ps(sp.part)}: ${torqueText(sp.torque)}${sp.part.tool ? ` (${sp.part.tool})` : ''}.` : `${ps(sp.part)}: ${askEngineer()}`);
+    const disputed = new Map(stepFindings(audit, dev, step.step).filter((f) => f.check === 'torque-mismatch').flatMap((f) => f.parts.map((id) => [id, f])));
+    for (const sp of sps) {
+      const clash = disputed.get(sp.part.id);
+      if (clash) out.push(`${ps(sp.part)}: ${t('this step says {a} and the part record says {b}. Do not tighten it: ask your engineer which is right.', { a: torqueText(sp.ref?.torque), b: torqueText(sp.part.torque) })}`);
+      else out.push(sp.torque ? `${ps(sp.part)}: ${torqueText(sp.torque)}${sp.part.tool ? ` (${sp.part.tool})` : ''}.` : `${ps(sp.part)}: ${askEngineer()}`);
+    }
     sources.push(stepRef(dev, step.step, step.no));
+    if (disputed.size) sources.push(checkRef());
     if (!out.length) out.push(t('Step {n} has no screws or nuts that need a torque value.', { n: step.no }));
     return { intent: 'torque', text: [t('Torque in step {n}, “{title}”:', { n: step.no, title: step.step.title })], list: out, sources, followUps: [t('Which tool for step {n}?', { n: step.no })] };
   }

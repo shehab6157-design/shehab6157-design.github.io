@@ -16,6 +16,8 @@ export default async function auditView({ app, query, navigate }) {
   const { findings, counts } = app.audit;
   const sev = query.get('sev') || 'all';
   const list = findings.filter((f) => sev === 'all' || f.severity === sev);
+  // Even filtered down to nothing, the check never claims the documents agree while places are unchecked.
+  const placesUnchecked = findings.some((f) => f.check === 'places-not-checked');
   const reports = await listRecords('report');
   const builds = await listRecords('build');
   const stopped = builds.flatMap((b) => (b.events || []).filter((e) => e.result === 'wrong').map((e) => ({ ...e, serial: b.serial, deviceId: b.deviceId })));
@@ -49,7 +51,9 @@ export default async function auditView({ app, query, navigate }) {
       </div>
       ${sev !== 'all' ? html`<div><a class="chip" href="#/audit">${icon('x')}${t('Show all')}</a></div>` : ''}
 
-      ${list.length ? html`<div class="stack">${list.map((f) => findingCard(f, app))}</div>` : html`<div class="callout ok">${icon('checkCircle')}<div><p class="t">${t('Nothing to report')}</p><p>${t('The codes, BOMs and instructions agree.')}</p></div></div>`}
+      ${list.length ? html`<div class="stack">${list.map((f) => findingCard(f, app))}</div>`
+        : placesUnchecked ? html`<div class="callout warn">${icon('alert')}<div><p class="t">${t('Totals match, places not checked')}</p><p>${t('Nothing critical was found, but the check could not work out which step some BOM lines belong to, so it could not confirm that every part goes where the BOM puts it.')}</p></div></div>`
+        : html`<div class="callout ok">${icon('checkCircle')}<div><p class="t">${t('Nothing to report')}</p><p>${t('The codes, BOMs and instructions agree.')}</p></div></div>`}
 
       <section class="card" id="learned">
         <div class="card-head"><div><h2>${t('Learned mix-ups')}</h2><p class="small muted">${t('Every wrong part stopped at the bench is remembered. The next person at that step is warned before they pick, and the quiz trains new people on it. No names are kept.')}</p></div><span class="chip ${memory.total ? 'warn' : ''}">${memory.total}</span></div>

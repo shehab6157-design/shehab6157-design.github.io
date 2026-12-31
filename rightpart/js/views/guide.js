@@ -3,7 +3,8 @@ import { t, lower, listJoin, getLanguage } from '../core/i18n.js';
 import { esc, rich } from '../ui.js';
 import { stepText, partText } from '../core/content.js';
 import { languageInfo, englishName } from '../lang.js';
-import { stepParts, resolveCode, otherCodes, torqueText, CODE_TYPES } from '../core/model.js';
+import { stepParts, otherCodes, torqueText, CODE_TYPES } from '../core/model.js';
+import { judge, disputeAt } from '../core/verdict.js';
 import { findLookalikes, shortDifference } from '../core/lookalike.js';
 import { isFastener, sizeLabel, DRIVES } from '../core/dims.js';
 import { drawPart } from '../draw.js';
@@ -36,9 +37,11 @@ export default async function guide({ app, params, query, navigate }) {
   const hrefStep = (s) => `#/guide/${encodeURIComponent(dev.id)}/${encodeURIComponent(s.id)}${q(mode)}`;
 
   const findings = (app.audit.byStep.get(`${dev.id}/${step.id}`) || []).filter((f) => f.severity !== 'info');
-  const subst = findings.find((f) => f.check === 'likely-substitution');
-  const disputedPart = subst ? subst.parts[1] : null; // the part the instructions fit
-  const bomPart = subst ? subst.parts[0] : null; // the part the BOM asks for
+  // The BOM and the instructions disagree here: either the step fits the wrong part, or it fits
+  // the right part in a place the BOM gives to its look-alike.
+  const dispute = disputeAt(app.audit, dev.id, step.id);
+  const disputedPart = dispute?.disputedPart || null; // the part the instructions fit
+  const bomPart = dispute?.bomPart || null; // the part the BOM asks for
   const sps = stepParts(app.index, step);
   const memory = await getMemory(app); // mix-ups caught at this step before (learned at the bench)
   const signals = await getSignals(app); // colour + shape marks that tell look-alike bins apart
@@ -255,7 +258,7 @@ export default async function guide({ app, params, query, navigate }) {
         const sp = sps[i];
         const slotEl = root.querySelector(`[data-ref="${i}"] .vslot`);
         const card = root.querySelector(`[data-ref="${i}"]`);
-        const ev = judge(app, sp, code, { disputedPart, bomPart, devRev: dev.bom?.rev });
+        const ev = judge(app.index, sp, code, { disputedPart, bomPart, devRev: dev.bom?.rev });
         ev.ref = i;
         const pending = ev.result === 'ok' && careOf.has(i);
         state.set(i, pending ? 'second' : ev.result);
@@ -390,23 +393,6 @@ function pickToast(part) {
 
 /** Draw two look-alikes from above when only the drive or head tells them apart, from the side otherwise. */
 const twinView = (a, b) => (a.spec?.drive !== b.spec?.drive && a.spec?.length === b.spec?.length && a.spec?.d === b.spec?.d ? 'top' : 'auto');
-
-/** Decide whether a scanned or typed code is the right part for this step. */
-export function judge(app, sp, code, { disputedPart, bomPart, devRev } = {}) {
-  const r = resolveCode(app.index, code);
-  const expected = sp.part;
-  const base = { code, partId: expected?.id };
-  if (r.status === 'unknown') return { ...base, result: 'unknown' };
-  if (r.status === 'ambiguous') return { ...base, result: 'ambiguous', matches: r.matches.map((m) => m.part.id) };
-  const got = r.part;
-  const via = r.alias;
-  if (got.id === expected.id) {
-    if (disputedPart && got.id === disputedPart) return { ...base, result: 'conflict', scanned: got.id, via, bomPart, devRev };
-    return { ...base, result: 'ok', scanned: got.id, via, legacy: r.legacy };
-  }
-  if (disputedPart && expected.id === disputedPart && got.id === bomPart) return { ...base, result: 'conflict-bom', scanned: got.id, via, devRev };
-  return { ...base, result: 'wrong', scanned: got.id, via };
-}
 
 export function verdictHTML(ev, app) {
   const P = (id) => app.index.parts.get(id);

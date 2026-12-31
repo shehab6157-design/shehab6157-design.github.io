@@ -1,7 +1,7 @@
 // Offline support. The app shell is cached on install; the photo-identification model,
 // TensorFlow.js (about 7 MB) and the PDF reader (about 1.5 MB) are cached the first time they are used.
 // Bump VERSION whenever a file in SHELL changes.
-const VERSION = 'rp-2026-12-31-2';
+const VERSION = 'rp-2026-12-31-3';
 // Kept in step with LANGUAGES in js/lang.js (a test checks it).
 const LOCALES = ['en', 'he'];
 const SHELL = [
@@ -32,6 +32,7 @@ const SHELL = [
   'js/core/dims.js',
   'js/core/decode.js',
   'js/core/model.js',
+  'js/core/verdict.js',
   'js/core/lookalike.js',
   'js/core/audit.js',
   'js/core/code128.js',
