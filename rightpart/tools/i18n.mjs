@@ -27,6 +27,8 @@ export const FLOOR_EXTRA = [
   'Step {n} probably fits the wrong {kind}: {fitted} where the BOM asks for {wanted}',
   'Stop and confirm with engineering. If the BOM is right, correct step {n} to {id}, check what is in the bins, and review the devices already built (quality may open a nonconformance).',
   'Step {n} fits {fitted} where the BOM asks for {wanted} in the {where}',
+  'The wrong one goes in and tightens: {id} is {diff}.',
+  '{a} cannot be fitted where {b} belongs, so this stops the step at the bench instead of leaving the factory inside a unit. The documents are what is wrong here, not the parts in the bins.',
   'Stop and confirm with engineering. If the BOM is right, swap them back: step {n} takes {wanted}, step {m} takes {fitted}. Then check what is in the bins and review the devices already built (quality may open a nonconformance).',
   'Stop and confirm with engineering. If the BOM is right, correct step {n} to {wanted}, check what is in the bins, and review the devices already built (quality may open a nonconformance).',
   'Step {n} tightens {id} to {a}, the part record says {b}',

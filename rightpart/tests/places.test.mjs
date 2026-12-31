@@ -10,6 +10,7 @@ import { buildIndex, stepParts } from '../js/core/model.js';
 import { runAudit, stepForPlace } from '../js/core/audit.js';
 import { healthCheck } from '../js/core/health.js';
 import { judge, disputeAt } from '../js/core/verdict.js';
+import { verdict } from '../js/healthui.js';
 
 const source = readFileSync(new URL('../data/demo-library.json', import.meta.url), 'utf8');
 /** A fresh copy of the demo library, so one test never sees another's changes. */
@@ -212,4 +213,108 @@ test('the demo library as published gains no new findings', () => {
   for (const id of ['wrong-place', 'places-not-checked', 'torque-mismatch']) {
     assert.deepEqual(checksOf(audit, id), [], `${id} fired on the unchanged demo`);
   }
+});
+
+// --------------------------------- 5. Places that no look-alike gives away
+
+test("parts that look nothing alike can still be fitted in each other's places", () => {
+  // An M3 × 6 pan Phillips and an M8 × 40 hex bolt: nobody would pick one for the other, but the
+  // documents still put each in the other's place, and the totals say nothing is wrong.
+  const lib = {
+    schema: 'rightpart/1', meta: { name: 'Two Screws Ltd' },
+    parts: [
+      { id: 'SC-M3', category: 'screw', name: 'Pan head screw M3 x 6, Phillips', spec: { head: 'pan', drive: 'phillips', thread: 'M3', d: 3, pitch: 0.5, system: 'metric', length: 6, material: 'A2' }, torque: { value: 0.4, unit: 'N·m' }, details: { function: 'Holds the lid.' } },
+      { id: 'SC-M8', category: 'screw', name: 'Hex head bolt M8 x 40', spec: { head: 'hex', drive: 'external', thread: 'M8', d: 8, pitch: 1.25, system: 'metric', length: 40, material: 'steel' }, torque: { value: 25, unit: 'N·m' }, details: { function: 'Holds the base frame.' } },
+    ],
+    devices: [{
+      id: 'D-2', name: 'Trolley',
+      bom: { rev: 'A', lines: [{ item: 1, code: 'SC-M3', qty: 4, where: 'Lid' }, { item: 2, code: 'SC-M8', qty: 4, where: 'Base frame' }] },
+      instructions: { rev: 'A', steps: [
+        { id: 'S1', title: 'Fit the lid', parts: [{ code: 'SC-M8', qty: 4 }] },
+        { id: 'S2', title: 'Fit the base frame', parts: [{ code: 'SC-M3', qty: 4 }] },
+      ] },
+    }],
+  };
+  const { audit, health } = check(lib);
+  assert.equal(checksOf(audit, 'bom-qty').length, 0, 'four of each, as the BOM asks');
+
+  const places = checksOf(audit, 'wrong-place');
+  assert.deepEqual(places.flatMap(stepIds).sort(), ['S1', 'S2'], 'a finding on each step');
+  const s1 = places.find((f) => stepIds(f).includes('S1'));
+  assert.deepEqual(s1.parts, ['SC-M3', 'SC-M8'], 'the BOM asks for the M3 on the lid');
+  assert.match(s1.title, /lid/i);
+  assert.match(s1.detail, /step 2/i, 'and says where the M3 really is');
+  // Nobody can pick an M8 × 40 for an M3 × 6: the step stops at the bench instead of shipping wrong.
+  for (const f of places) assert.equal(f.severity, 'warning');
+  assert.equal(health.systematic.length, 0, 'a step nobody can carry out is not built into every unit');
+
+  assert.ok(health.score < 100, `score ${health.score}`);
+  assert.notEqual(verdict(health).head, 'Nothing to report');
+  assert.equal(verdict(health).cls, 'warn');
+});
+
+test('NOVA-1: the power supply screws and the fan screws change places', () => {
+  const lib = demo();
+  refOf(lib, 'S2', 'SCR-TX-36').code = '100-0237';  // the 25 mm fan screw on the power supply
+  refOf(lib, 'S4', '100-0237').code = 'SCR-TX-36';  // the 6 mm Torx screw on the fan
+  const { audit, health } = check(lib);
+  assert.equal(checksOf(audit, 'bom-qty').length, 0, 'four of each, as the BOM asks');
+
+  const places = checksOf(audit, 'wrong-place');
+  assert.deepEqual(places.flatMap(stepIds).sort(), ['S2', 'S4'], 'both steps, not an unplaceable note');
+  const s2 = places.find((f) => stepIds(f).includes('S2'));
+  const s4 = places.find((f) => stepIds(f).includes('S4'));
+  assert.deepEqual(s2.parts, ['100-0236', '100-0237']);
+  assert.deepEqual(s4.parts, ['100-0237', '100-0236']);
+  // Each finding names the place the BOM gives the part and the step it is really fitted in.
+  assert.match(s2.title, /power supply flanges/i);
+  assert.match(s2.detail, /step 4/i);
+  assert.match(s4.title, /fan/i);
+  assert.match(s4.detail, /step 2/i);
+  assert.ok(health.score < 62, `score ${health.score}`);
+
+  // And nothing still says these lines could not be matched to a step, because they were.
+  for (const f of checksOf(audit, 'places-not-checked')) {
+    assert.ok(!/100-0236|100-0237/.test(f.detail), `the note still names a placed line: ${f.detail}`);
+  }
+});
+
+test('a place whose text names the wrong step is not reported as a mistake', () => {
+  // "PCB to standoffs" means the screws that hold the PCB down onto them, so the words match the
+  // standoff step while the screws belong to the board step. Nothing there is traded, so the check
+  // must not call it a mistake; it says the place could not be confirmed instead.
+  const lib = {
+    schema: 'rightpart/1', meta: { name: 'Orbit-like Ltd' },
+    parts: [
+      { id: 'P-SCREW', category: 'screw', name: 'Pan head screw M3 x 8', spec: { head: 'pan', drive: 'phillips', thread: 'M3', d: 3, pitch: 0.5, system: 'metric', length: 8, material: 'A2' }, torque: { value: 0.5, unit: 'N·m' }, details: { function: 'Holds the board.' } },
+      { id: 'P-TWIN', category: 'screw', name: 'Pan head screw M3 x 10', spec: { head: 'pan', drive: 'phillips', thread: 'M3', d: 3, pitch: 0.5, system: 'metric', length: 10, material: 'A2' }, torque: { value: 0.5, unit: 'N·m' }, details: { function: 'Holds the bracket.' } },
+      { id: 'P-STAND', category: 'standoff', name: 'Hex standoff M3 x 10', spec: { thread: 'M3', d: 3, pitch: 0.5, system: 'metric', length: 10, gender: 'M-F', material: 'brass-ni' }, torque: { value: 0.5, unit: 'N·m' }, details: { function: 'Carries the board.' } },
+      { id: 'P-BOARD', category: 'pcb', name: 'Main board', details: { function: 'Runs it.' } },
+      { id: 'P-BRACKET', category: 'mechanical', name: 'Bracket', details: { function: 'Braces it.' } },
+    ],
+    devices: [{
+      id: 'D-3', name: 'Scanner',
+      bom: { rev: 'A', lines: [
+        { item: 10, code: 'P-STAND', qty: 4, where: 'PCB corners' },
+        { item: 20, code: 'P-BOARD', qty: 1, where: 'Board' },
+        { item: 30, code: 'P-SCREW', qty: 4, where: 'PCB to standoffs' },
+        { item: 40, code: 'P-BRACKET', qty: 1, where: 'Bracket' },
+        { item: 50, code: 'P-TWIN', qty: 2, where: 'Bracket' },
+      ] },
+      instructions: { rev: 'A', steps: [
+        { id: 'S1', title: 'Fit the standoffs', parts: [{ code: 'P-STAND', qty: 4 }] },
+        { id: 'S2', title: 'Fit the main board', parts: [{ code: 'P-BOARD', qty: 1 }, { code: 'P-SCREW', qty: 4 }] },
+        { id: 'S3', title: 'Fit the bracket', parts: [{ code: 'P-BRACKET', qty: 1 }, { code: 'P-TWIN', qty: 2 }] },
+      ] },
+    }],
+  };
+  const { audit } = check(lib);
+  assert.deepEqual(checksOf(audit, 'wrong-place'), [], 'a word that matches the wrong step is not evidence');
+  // The screws have a look-alike on this bench, so the check says their place was not confirmed,
+  // and it says so truthfully: the words did point at a step, just not at one that fits them.
+  const note = checksOf(audit, 'places-not-checked');
+  assert.equal(note.length, 1);
+  assert.match(note[0].detail, /P-SCREW/);
+  assert.ok(!/could not be matched to a step/.test(note[0].detail), note[0].detail);
+  assert.match(note[0].detail, /step 1/i, 'it names the step the words pointed at');
 });

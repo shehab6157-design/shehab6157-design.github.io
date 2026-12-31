@@ -112,6 +112,23 @@ const nutName = (v) => ({ hex: () => t('plain hex nut'), nyloc: () => t('nylon-i
 
 export const LOOKALIKE_MIN = 0.6;
 
+/**
+ * Whether b could really end up fitted where a belongs. Two things make that possible: they look
+ * alike enough to be picked for each other, or they are the same kind of fastener on a mating
+ * thread, so the wrong one still goes in and tightens. An M3 x 25 is nobody's idea of an M3 x 6,
+ * but it threads into the same hole; an M8 x 40 cannot enter an M3 hole at all, so a step that
+ * asks for it stops at the bench instead of leaving the factory wrong.
+ */
+export function interchangeable(a, b) {
+  if (!a || !b || a.id === b.id) return false;
+  if (compareParts(a, b).score >= LOOKALIKE_MIN) return true;
+  if (a.category !== b.category || !isFastener(a) || !isFastener(b)) return false;
+  const sa = a.spec || {}, sb = b.spec || {};
+  if (sa.d == null || sb.d == null || Math.abs(sa.d - sb.d) >= 0.01) return false;
+  if ((sa.system || 'metric') !== (sb.system || 'metric')) return false;
+  return sa.pitch == null || sb.pitch == null || Math.abs(sa.pitch - sb.pitch) < 0.002;
+}
+
 /** Parts in the library that look like `part`, best first. */
 export function findLookalikes(parts, part, { min = LOOKALIKE_MIN, limit = 8 } = {}) {
   if (!isFastener(part)) return [];

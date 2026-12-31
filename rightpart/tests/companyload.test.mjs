@@ -87,6 +87,10 @@ test('loading a whole company at once, then checking everything', async () => {
   assert.deepEqual(r.unsized, ['710-1007']);
   const audit = runAudit(index);
   assert.ok(audit.findings.some((f) => f.severity === 'critical' && f.check === 'likely-substitution'), 'the step that fits M3×8 where the BOM asks for M3×10 is caught');
+  // "PCB to standoffs" names the screws that hold the board down onto them, so its words land on
+  // the standoff step while the screws belong to the board step. A word in the wrong place is not
+  // evidence of a part in the wrong place.
+  assert.deepEqual(audit.findings.filter((f) => f.check === 'wrong-place'), [], 'no invented place finding');
   // Loading the same files again updates instead of duplicating.
   const again = applyItems(lib, items);
   assert.deepEqual(again.stats.parts, { added: 0, updated: 12 });
