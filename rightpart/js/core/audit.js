@@ -36,7 +36,7 @@ export const CHECKS = localize({
 const SEV_RANK = { critical: 0, warning: 1, info: 2 };
 const specText = (p) => `${p.spec?.thread || ''}${p.spec?.length ? ' × ' + p.spec.length + ' mm' : ''}`.trim();
 
-function revAfter(a, b) {
+export function revAfter(a, b) {
   // true when revision a comes after revision b (A < B < ... < Z, AA...; or numbers)
   const n = (r) => (/^\d+$/.test(r) ? parseInt(r, 10) : String(r).toUpperCase().split('').reduce((acc, ch) => acc * 27 + (ch.charCodeAt(0) - 64), 0));
   return n(a) > n(b);

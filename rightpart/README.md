@@ -20,6 +20,7 @@ The demo library has two **fictional** products: a bench-top console, the *Nova-
 | **Build guide** | Each step: which parts, how many, torque, tools, how, why, what to check, in a text view for learning and a build mode with bin scanning. The 3D model is generated from the library (an M3 x 10 is really 10 mm long). |
 | **Learn and Build modes** | Learn: explanations and "More about this part". Build: scan or type the bin code before fitting; wrong part = red stop with the reason; a critical issue needs a recorded supervisor decision; everything goes into a build record. |
 | **Integrity check** | BOM vs instructions vs change history vs part records: likely wrong part in a step, one code for two parts, unknown codes, retired parts, quantity mismatches, revision mismatch, old codes, codes that spell a different size, duplicates, look-alikes on the same device, missing torque. |
+| **Health check** | One page that answers "can we trust our documents to put the right part into every unit?": a score out of 100 that can be redone by hand, the findings built into every unit, what to fix first, a cost estimate from the company's own two numbers (units built a year, cost to correct one unit) counted from the engineering change the instructions missed, and a report to print, save as PDF or share. Worked out on the device. |
 | **Identify a loose part** | Lay it on the screen and measure it (calibrated with a bank card), photograph it (the identifier learns your parts on the device), or scan any code. |
 | **Bin labels** | 100 by 50 mm, Code 128 barcode, every code the part goes by, a "NOT M3 x 10" warning, and the part's outline at actual size. |
 | **Training** | Fastener basics (heads, drives, threads, length, materials) and a quiz generated from the real device. |
@@ -37,18 +38,19 @@ The demo library has two **fictional** products: a bench-top console, the *Nova-
 1. **Home**, then **Lumen LX-1 laser engraver**: the 3D guide opens. Turn it, press **Start**, watch step 1 build the frame, tap a part, then **More details**.
 2. **Home**, then **Examples**: `C-55013` (customer code), `DS-103-308` (one code, two parts), `100-0283` (typo).
 3. **Check**: the integrity check finds that step 7 fits `100-0234` (M3 x 10) where BOM rev C asks for `100-0233` (M3 x 8), and names the engineering change that never reached the instructions.
-4. **Build**, then **Nova-1**, then **Text view**: walk the 10 steps. Step 7 is flagged.
-5. **Nova-1**, then **Start a build**: scan or type `AF-SO-M3-12-MF` at step 1 (wrong standoff: red stop), then `C-55030` (right one: green).
-6. **Identify**, then **Measure**: calibrate with a card, lay a screw on the screen, drag the handles.
-7. **Part page**, then **Bin label**, then print at 100 %.
-8. **Ask** (the button at the bottom right of every page): open step 7, press Ask, and ask "which screw here?".
-9. **Learned from nature**: at step 3 the guide warns that `100-0232` (Pozidriv) was picked by mistake before; *Try it for 10 minutes* turns on night watch for a build; the device page shows floor trails; *Light sync* sends the library to a second phone through its camera.
-10. **Set up this company**, then **Try the sample PDF**: a fictional two-page work instruction becomes five draft steps; the check flags its old code, its unknown code and the missing BOM.
+4. **Health check** (on Home and under More): the demo scores 62 of 100, *At risk*, because one finding is built into every unit. Change the example numbers (units a year, cost to correct one unit) and press **Print or save as PDF**.
+5. **Build**, then **Nova-1**, then **Text view**: walk the 10 steps. Step 7 is flagged.
+6. **Nova-1**, then **Start a build**: scan or type `AF-SO-M3-12-MF` at step 1 (wrong standoff: red stop), then `C-55030` (right one: green).
+7. **Identify**, then **Measure**: calibrate with a card, lay a screw on the screen, drag the handles.
+8. **Part page**, then **Bin label**, then print at 100 %.
+9. **Ask** (the button at the bottom right of every page): open step 7, press Ask, and ask "which screw here?".
+10. **Learned from nature**: at step 3 the guide warns that `100-0232` (Pozidriv) was picked by mistake before; *Try it for 10 minutes* turns on night watch for a build; the device page shows floor trails; *Light sync* sends the library to a second phone through its camera.
+11. **Set up this company**, then **Try the sample PDF**: a fictional two-page work instruction becomes five draft steps; the check flags its old code, its unknown code and the missing BOM.
 
 ## Your own company
 
 1. Press the company name in the header, then **Add a company**. Each company gets its own storage; the demo stays as it was.
-2. **Load company data**: drop every file at once (Excel `.xlsx`, CSV, PDF work instructions, a RightPart `.json`). Each workbook sheet is read on the device and recognised as a parts list, a BOM, a step list or a list of codes, from its column names (SAP, Priority, Oracle and similar exports, in English, Hebrew, Arabic, German and more) and its values. You see what each column was read as and can change it; then everything loads in one go and a report lists what does not add up (unknown codes, codes for two parts, fasteners without a size, devices without a BOM or steps, critical findings). *Try the sample files* loads a fictional company (`data/sample-company.xlsx`).
+2. **Load company data**: drop every file at once (Excel `.xlsx`, CSV, PDF work instructions, a RightPart `.json`). Each workbook sheet is read on the device and recognised as a parts list, a BOM, a step list or a list of codes, from its column names (SAP, Priority, Oracle and similar exports, in English, Hebrew, Arabic, German and more) and its values. You see what each column was read as and can change it; then everything loads in one go and a report lists what does not add up (unknown codes, codes for two parts, fasteners without a size, devices without a BOM or steps, critical findings). *Try the sample files* loads a fictional company (`data/sample-company.xlsx`). Then **Open the health check** for the score, what to fix first and a report to print.
 3. Or follow **Set up this company** step by step: import parts, then BOMs, then steps (read from your PDF work instructions, imported from a spreadsheet, or written in the editor), then print bin labels and run the integrity check.
 4. To share one library between people and tablets, connect a company server and sign in (see [backend/README.md](backend/README.md)). Without one, the data stays on the device it was loaded on: export it from **Data and records** to move it.
 
@@ -110,6 +112,19 @@ Scene objects are drawn from the data: `fastener` (one per position in `at`, dra
 
 `from` is where the part starts its flight (an offset), `order` which parts go in first; the numbered spots in the 3D guide follow `order`. Materials: `alu`, `alu-black`, `steel`, `rubber`, `plastic-black|grey|white`, `belt`, `wood`, `brass`, `acrylic-orange|clear`, `led-green|blue`, `laser`, `burn`, `warning`, `pcb` or any `#rrggbb`.
 
+## How the health score is made
+
+So that anyone can redo it by hand (the rules are in `js/core/health.js`, and the report shows the working):
+
+1. Every assembly step counts 1 when the integrity check found nothing in it, 0.5 with a warning, 0.75 when its only warning is a look-alike part, and 0 with a critical finding. Every part in use is counted the same way. A device with no BOM counts each of its steps as 0.5 at most; instructions on an older revision than the BOM count each step as 0.75 at most.
+2. Steps count for 60 % of the score and parts for 40 %.
+3. Critical findings take points off: 12 for the first, 6 for each one more, 40 at most.
+4. With any critical finding the score cannot be above 69.
+
+90 and above is *Healthy*, 70 to 89 *Needs attention*, 50 to 69 *At risk*, below 50 *Critical*.
+
+*Built into every unit* means a critical finding that, if the BOM is right, every unit made from those instructions carries: the wrong part, a part the BOM does not list, the wrong number of fasteners, or a retired part. The cost estimate multiplies the company's own units a year by its own cost to correct one unit, and counts the units since the date of the engineering change the instructions missed. It is arithmetic on the documents, not a prediction: it assumes a steady build rate, leaves out scrap, delays, complaints and recalls, and if the BOM is the document that is wrong, the units are fine. The demo's numbers are examples and are marked as such; a company's own space starts empty.
+
 ## Before using it with real data
 
 - **Confidentiality.** This site is public. Never commit real drawings, BOMs or customer part numbers to this repository. Import them only on devices your company approves; they stay in that browser.
@@ -130,6 +145,7 @@ js/askui.js, askpanel.js   the Ask chat (page and panel)
 js/importflows.js     CSV and JSON imports shared by the setup, data and editor pages
 js/pdfimport.js       reads a PDF on the device (pdf.js, loaded only when used) and previews the draft
 js/problems.js        the "Problems to expect" list (docs/PROBLEMS.md is generated from it)
+js/healthui.js        the score dial and the health banner shown on Home, on the Check page and after loading
 js/core/              pure logic, runs in the browser and in Node tests
   assistant.js        answers questions from the data, offline, with sources (no AI)
   pdfsteps.js         drafts steps from the text of a PDF work instruction
@@ -137,6 +153,7 @@ js/core/              pure logic, runs in the browser and in Node tests
   model.js            the index: every code -> one part, search, where-used
   lookalike.js        similarity of fasteners and the difference in words
   audit.js            the integrity check
+  health.js           the health score, what is built into every unit, and the cost estimate
   importer.js         CSV / JSON import, including steps
   code128.js, csv.js, dims.js
 js/draw.js            parametric 2D drawings (true scale)
@@ -192,6 +209,8 @@ node tools/problems-md.mjs
 - Single sign-on with the company's accounts
 - Text recognition for scanned PDFs, and AI help for documents without clear step numbers, approved by an engineer
 - A shared photo identifier trained on the line's own parts
+- Recall in one minute: which units were built from a step that was wrong, from the build records
+- Rework that cannot be forgotten: removing a part reopens its step until it is refitted and checked
 - A supervisor dashboard: wrong scans per step, doubts, questions asked and training scores
 
 ## Credits

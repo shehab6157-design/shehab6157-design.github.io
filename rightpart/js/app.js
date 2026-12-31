@@ -2,6 +2,7 @@
 import { loadLibrary, setSetting, currentWorkspace, setCurrentWorkspace, workspaces } from './store.js';
 import { buildIndex, search, resolveCode } from './core/model.js';
 import { runAudit } from './core/audit.js';
+import { healthCheck } from './core/health.js';
 import { html, th, icon, LOGO, esc, $, toast } from './ui.js';
 import { thumb, partHref } from './components.js';
 import { t, getLanguage, dirOf } from './core/i18n.js';
@@ -11,13 +12,14 @@ import { initialLanguage, applyLanguage, saveLanguage, setCompanyLanguages, lang
 const DEMO_URL = 'data/demo-library.json';
 
 /** Everything the pages need: the current company, its library, the index and the integrity check. */
-export const app = { lib: null, index: null, audit: null, source: 'demo', libName: '', savedAt: null, version: null, workspace: null, context: {} };
+export const app = { lib: null, index: null, audit: null, health: null, source: 'demo', libName: '', savedAt: null, version: null, workspace: null, context: {} };
 
 export function setLibrary(lib, source = app.source, name) {
   app.lib = lib;
   setCompanyLanguages(lib); // before the check runs, so its findings use this company's wording
   app.index = buildIndex(lib);
   app.audit = runAudit(app.index);
+  app.health = healthCheck(app.index, app.audit);
   app.source = source;
   app.libName = name || lib.meta?.name || t('Library');
   app.workspace = currentWorkspace();
@@ -60,6 +62,7 @@ const ROUTES = [
   { path: 'identify', nav: 'identify', load: () => import('./views/identify.js') },
   { path: 'teach', nav: 'identify', load: () => import('./views/teach.js') },
   { path: 'audit', nav: 'audit', load: () => import('./views/audit.js') },
+  { path: 'health', nav: 'health', load: () => import('./views/health.js') },
   { path: 'ask', nav: 'ask', load: () => import('./views/ask.js') },
   { path: 'learn', nav: 'learn', load: () => import('./views/learn.js') },
   { path: 'quiz/:device', nav: 'learn', load: () => import('./views/quiz.js') },
@@ -145,6 +148,7 @@ const NAV = [
   { id: 'audit', href: '#/audit', label: () => t('nav::Check'), icon: 'shield' },
 ];
 const NAV_MORE = [
+  { id: 'health', href: '#/health', label: () => t('Health check'), icon: 'pulse' },
   { id: 'ask', href: '#/ask', label: () => t('Ask a question'), icon: 'chat' },
   { id: 'learn', href: '#/learn', label: () => t('Learn fasteners'), icon: 'learn' },
   { id: 'load', href: '#/load', label: () => t('Load company data'), icon: 'upload' },
