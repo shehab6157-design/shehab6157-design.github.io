@@ -86,7 +86,9 @@ function parseHash() {
 }
 
 function match(path) {
-  const segs = path ? path.split('/').map(decodeURIComponent) : [];
+  // A broken address (a cut-off %-code from a pasted link) is simply a page that does not exist.
+  let segs;
+  try { segs = path ? path.split('/').map(decodeURIComponent) : []; } catch { return null; }
   for (const r of ROUTES) {
     const pat = r.path ? r.path.split('/') : [];
     if (pat.length !== segs.length) continue;

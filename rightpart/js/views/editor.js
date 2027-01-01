@@ -228,7 +228,7 @@ export default async function editor({ app, params, navigate }) {
         const steps = dev.instructions.steps;
         if (b.hasAttribute('data-add-part')) { steps[i].parts = [...(steps[i].parts || []), { code: '', qty: 1 }]; rerender(); box.querySelector(`.editor-step[data-i="${i}"] .ref-row:last-of-type input`)?.focus(); }
         else if (b.hasAttribute('data-del-part')) { steps[i].parts.splice(+b.closest('.ref-row').dataset.r, 1); rerender(); changed(false); }
-        else if (b.dataset.move) { const j = i + +b.dataset.move; [steps[i], steps[j]] = [steps[j], steps[i]]; rerender(); changed(false); }
+        else if (b.dataset.move) { const j = i + +b.dataset.move; if (j < 0 || j >= steps.length) return; [steps[i], steps[j]] = [steps[j], steps[i]]; rerender(); changed(false); }
         else if (b.hasAttribute('data-del-step')) {
           if (!(await confirmDialog(t('Delete step {n}?', { n: i + 1 }), t('"{title}" and its parts list are removed from the instructions.', { title: steps[i].title }), t('Delete step'), true))) return;
           steps.splice(i, 1); rerender(); changed(false);

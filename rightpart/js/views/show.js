@@ -5,7 +5,7 @@ import { html, th, raw, rich, icon, toast } from '../ui.js';
 import { t, getLanguage } from '../core/i18n.js';
 import { stepText, partText } from '../core/content.js';
 import { stepParts, torqueText, CODE_TYPES } from '../core/model.js';
-import { sizeLabel, materialLabel } from '../core/dims.js';
+import { sizeLabel, materialLabel, isFastener } from '../core/dims.js';
 import { findLookalikes, shortDifference } from '../core/lookalike.js';
 import { CHECKS } from '../core/audit.js';
 import { drawPart } from '../draw.js';
@@ -42,8 +42,17 @@ export default async function show({ app, params, navigate }) {
     return m;
   };
 
-  // Set in mount(): the first-time hint, and whether the part is being shown on its own.
-  let hintOn = false, inspecting = false;
+  // Set in mount(): the first-time hint, whether the part is being shown on its own, whether the
+  // product is exploded, and whether there is a 3D model on screen at all (null until that is known).
+  let hintOn = false, inspecting = false, exploded = false, has3d = null;
+  /** Can this part be shown on its own? In 3D if it is in the model; else from its own record, for a fastener. */
+  let canAlone = (p) => isFastener(p);
+  /** The part that was picked by mistake, named by its code and by what differs from the right one. */
+  const mistaken = (learned) => {
+    const taken = app.index.parts.get(learned.taken), want = app.index.parts.get(learned.expected);
+    const diff = taken && want ? shortDifference(want, taken) : '';
+    return html`<b dir="ltr">${learned.taken}</b>${diff ? html` (<span dir="auto">${diff}</span>)` : ''}`;
+  };
 
   const dots = () => html`<button type="button" class="dot ov" data-go="-1" aria-label="${t('The whole product')}" ${idx < 0 ? html`aria-current="step"` : ''}>${icon('cube')}</button>${steps.map((s, i) => html`<button type="button" class="dot" data-go="${i}" aria-label="${t('Step {n}: {title}', { n: i + 1, title: stepText(s, app.lib).title })}" ${i === idx ? html`aria-current="step"` : ''}>${i + 1}</button>`)}`;
 
@@ -65,7 +74,7 @@ export default async function show({ app, params, navigate }) {
       <h1>${dev.name}</h1>
       <div class="sp-meta"><span>${icon('guide')}${t('{n, plural, one {# step} other {# steps}}', { n: steps.length })}</span><span>${icon('parts')}${t('{n, plural, one {# part} other {# parts}}', { n: uniqueParts.size })}</span></div>
       <div class="sp-actions">
-        <button type="button" class="btn" id="sExplode" aria-pressed="false">${icon('explode')}${t('Exploded')}</button>
+        ${has3d === false ? '' : html`<button type="button" class="btn" id="sExplode" aria-pressed="${exploded ? 'true' : 'false'}">${icon('explode')}${t('Exploded')}</button>`}
         <button type="button" class="btn primary big" id="sStart">${icon('play')}${t('Start')}</button>
       </div>
     </div>`;
@@ -80,16 +89,19 @@ export default async function show({ app, params, navigate }) {
     return html`<div class="sp-step">
       <div class="sp-head"><span class="sp-num">${idx + 1}</span><h2 dir="auto">${txt.title}</h2><button type="button" class="sbtn" id="sInfo" aria-label="${t('More about this step')}">${icon('info')}</button></div>
       ${danger.map((w) => html`<button type="button" class="sp-warn" data-info>${icon('stop')}<span dir="auto">${w.text}</span></button>`)}
-      ${learned ? html`<button type="button" class="sp-learn" data-part="${learned.expected}">${icon('antibody')}<span>${th('{part} was picked here by mistake {n, plural, one {once} other {# times}}.', { part: html`<b dir="ltr">${sizeLabel(app.index.parts.get(learned.taken)) || learned.taken}</b>`, n: countOf(learned) })}</span></button>` : ''}
+      ${learned ? html`<button type="button" class="sp-learn" data-part="${learned.expected}">${icon('antibody')}<span>${th('{part} was picked here by mistake {n, plural, one {once} other {# times}}.', { part: mistaken(learned), n: countOf(learned) })}</span></button>` : ''}
       ${hintOn ? html`<button type="button" class="sp-hint" id="sHint">${icon('hand')}<span>${t('Tap a part to see it up close')}</span>${icon('x')}</button>` : ''}
       <div class="sp-parts">${sps.map((sp) => partChip(sp, step))}</div>
       <div class="sp-nav">
         <button type="button" class="btn round" id="sPrev" aria-label="${t('Back')}">${icon(rtl() ? 'chevronRight' : 'chevronLeft')}</button>
-        <button type="button" class="btn round" id="sReplay" aria-label="${t('Play again')}">${icon('replay')}</button>
+        ${has3d === false ? '' : html`<button type="button" class="btn round" id="sReplay" aria-label="${t('Play again')}">${icon('replay')}</button>`}
         <button type="button" class="btn primary grow" id="sNext">${last ? html`${icon('check')}${t('Done')}` : html`${t('Next')}${icon(rtl() ? 'chevronLeft' : 'chevronRight')}`}</button>
       </div>
     </div>`;
   };
+
+  /** With no 3D model there is nothing to turn over: the steps themselves are the way in. */
+  const stepsBoard = () => html`<ol class="s-steps">${steps.map((s, i) => html`<li><button type="button" data-go="${i}"><span class="sp-num">${i + 1}</span><span dir="auto">${stepText(s, app.lib).title}</span></button></li>`)}</ol>`;
 
   /** Every code the part goes by, each with its kind: what a bin, bag or drawing may actually read. */
   const allCodes = (p) => [{ type: 'internal', code: p.id, primary: true }, ...(p.aliases || [])];
@@ -126,7 +138,7 @@ export default async function show({ app, params, navigate }) {
         ${tq ? html`<span class="chip" dir="ltr">${tq}</span>` : ''}
       </div>
       <div class="pc-acts">
-        <button type="button" class="btn" id="sAlone" aria-pressed="${inspecting ? 'true' : 'false'}">${icon('ruler')}${inspecting ? t('Back to its place') : t('See it alone')}</button>
+        ${canAlone(p) ? html`<button type="button" class="btn" id="sAlone" aria-pressed="${inspecting ? 'true' : 'false'}">${icon('ruler')}${inspecting ? t('Back to its place') : t('See it alone')}</button>` : ''}
         <button type="button" class="btn primary" id="sMore">${icon('info')}${t('More details')}</button>
       </div>
     </div>`;
@@ -180,6 +192,7 @@ export default async function show({ app, params, navigate }) {
     title: t('3D guide: {device}', { device: dev.name }),
     html: html`<div class="show" id="show">
       <div class="show-3d" id="s3d"></div>
+      <div class="s-flat" id="sFlat" hidden></div>
       <div class="show-top">
         <a class="sbtn" href="#/device/${encodeURIComponent(dev.id)}" aria-label="${t('Close')}">${icon('x')}</a>
         <div class="s-dev"><b>${dev.name}</b><span id="sCount" aria-live="polite"></span></div>
@@ -199,29 +212,62 @@ export default async function show({ app, params, navigate }) {
     mount(root) {
       document.body.classList.add('immersive');
       const panel = root.querySelector('#sPanel'), sheet = root.querySelector('#sSheet'), dotsEl = root.querySelector('#sDots');
-      let viewer = null, focusedPart = null, exploded = false, ro = null;
+      let viewer = null, focusedPart = null, ro = null;
       hintOn = !settings().tapHintSeen;
       inspecting = false;
+      exploded = false;
+      has3d = null;
+      canAlone = (p) => (viewer ? viewer.has(p.id) : false) || isFastener(p);
       let codeTags = false;
       const dismissHint = () => { if (!hintOn) return; hintOn = false; setSetting('tapHintSeen', true); };
 
       const s3d = root.querySelector('#s3d');
+      // How much of the bottom of the 3D area the card covers. Taken from where the card is laid out,
+      // not from where it is drawn: it slides up 24px as it first appears, and a measurement made in
+      // mid-slide would leave the labels and the model that much under it for good.
+      const cardCover = () => s3d.offsetTop + s3d.offsetHeight - panel.offsetTop;
       const insets = () => {
         const box = s3d.getBoundingClientRect();
         const rail = root.querySelector('#sTools');
         const railBox = rail && !rail.hidden ? rail.getBoundingClientRect() : null;
         return {
           top: Math.max(0, dotsEl.getBoundingClientRect().bottom - box.top + 6),
-          bottom: Math.max(0, box.bottom - panel.getBoundingClientRect().top + 6),
+          bottom: Math.max(0, cardCover() + 6),
           end: railBox ? Math.max(0, Math.round(railBox.width) + 24) : 0,
+          // How far down the tool buttons reach: below them their strip is free again.
+          endBottom: railBox ? Math.max(0, Math.round(railBox.bottom - box.top) + 8) : 0,
         };
       };
-      const fitPanels = (refit) => { if (!viewer) return; const i = insets(); viewer.setInsets(i.top, i.bottom, { refit, end: i.end }); };
+      // A fastener with no 3D to show (no model for this product, or no 3D in this browser) is shown
+      // from its own record instead: the same drawing the labels use, with its dimension lines.
+      const flatEl = root.querySelector('#sFlat');
+      const placeFlat = () => {
+        if (flatEl.hidden) return;
+        const box = s3d.getBoundingClientRect();
+        flatEl.style.top = `${Math.round(Math.max(0, dotsEl.getBoundingClientRect().bottom - box.top + 8))}px`;
+        flatEl.style.bottom = `${Math.round(Math.max(0, cardCover() + 8))}px`;
+      };
+      const showFlat = (p) => {
+        flatEl.innerHTML = String(html`${raw(drawPart(p, { view: 'both', dims: true }))}<p><b class="code" dir="ltr">${p.id}</b>${sizeLabel(p) ? html` <span class="code" dir="ltr">${sizeLabel(p)}</span>` : ''}</p>`);
+        flatEl.hidden = false;
+        placeFlat();
+      };
+      const hideFlat = () => { if (flatEl.hidden) return; flatEl.hidden = true; flatEl.innerHTML = ''; };
+      const fitPanels = (refit) => {
+        placeFlat();
+        const i = insets();
+        // With no 3D the area scrolls instead: leave room so its first and last rows clear the step numbers and the card.
+        if (!viewer) { if (has3d === false) { s3d.style.paddingTop = `${Math.round(i.top + 6)}px`; s3d.style.paddingBottom = `${Math.round(i.bottom + 10)}px`; } return; }
+        viewer.setInsets(i.top, i.bottom, { refit, end: i.end, endBottom: i.endBottom });
+      };
       const closeSheet = () => { sheet.hidden = true; sheet.innerHTML = ''; };
-      const openSheet = (body) => { sheet.innerHTML = String(body); sheet.hidden = false; sheet.scrollTop = 0; sheet.querySelector('[data-close]')?.focus(); };
+      const openSheet = (body, label) => { sheet.innerHTML = String(body); sheet.setAttribute('aria-label', label); sheet.hidden = false; sheet.scrollTop = 0; sheet.querySelector('[data-close]')?.focus(); };
+      /** No 3D on screen: the step's kit of parts instead, or the list of steps for the whole product. */
+      const paintBoard = () => { if (!viewer) s3d.innerHTML = !boardFn ? '' : String(idx < 0 ? stepsBoard() : boardFn(app, steps[idx])); };
       const paint = () => {
         focusedPart = null;
         inspecting = false;
+        hideFlat();
         panel.innerHTML = String(idx < 0 ? overviewPanel() : stepPanel());
         panel.dataset.view = idx < 0 ? 'overview' : 'step';
         viewer?.setFlags(partFlags());
@@ -229,7 +275,9 @@ export default async function show({ app, params, navigate }) {
         dotsEl.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
         root.querySelector('#sCount').textContent = idx < 0 ? '' : t('{n} of {total}', { n: idx + 1, total: steps.length });
         root.querySelector('#sBuild').href = stepHref(dev.id, steps[Math.max(0, idx)]?.id || '', 'build');
-        if (!viewer) root.querySelector('#s3d').innerHTML = idx < 0 || !boardFn ? '' : String(boardFn(app, steps[idx]));
+        // Codes belong to a step: over the whole product there would be twenty or more at once.
+        root.querySelector('#sCodes').hidden = idx < 0;
+        paintBoard();
       };
       const go = (i) => {
         idx = Math.max(-1, Math.min(steps.length - 1, i));
@@ -241,19 +289,21 @@ export default async function show({ app, params, navigate }) {
         viewer?.setStep(idx < 0 ? null : steps[idx].id);
         if (idx < 0) viewer?.setExploded(exploded);
       };
-      const focusPart = (id) => {
+      /** hint: the place that was tapped on the model, so the camera goes to that one and not to another of the same part. */
+      const focusPart = (id, hint = null) => {
         const p = app.index.parts.get(id);
         if (!p) return;
         const sp = idx >= 0 ? stepParts(app.index, steps[idx]).find((x) => x.part?.id === id) : null;
         focusedPart = id;
         inspecting = false;
+        hideFlat();
         dismissHint();
         app.context = { ...app.context, partId: id };
         closeSheet();
         panel.innerHTML = String(partPanel(p, sp));
         panel.dataset.view = 'part';
         fitPanels(true);
-        if (viewer && !viewer.focus(id)) toast(t('This part is not in the 3D model.'), '', 2500);
+        if (viewer && !viewer.focus(id, hint)) toast(t('This part is not in the 3D model.'), '', 2500);
       };
       const repaintPart = () => {
         const p = app.index.parts.get(focusedPart);
@@ -265,10 +315,12 @@ export default async function show({ app, params, navigate }) {
       };
       /** The part on its own with its dimensions, or back to it in its place. */
       const toggleAlone = () => {
-        if (!viewer || !focusedPart) return;
-        if (inspecting) { viewer.endInspect(); inspecting = false; }
-        else if (viewer.inspect(focusedPart)) inspecting = true;
-        else { toast(t('This part is not in the 3D model.'), '', 2500); return; }
+        const p = app.index.parts.get(focusedPart);
+        if (!p) return;
+        if (inspecting) { viewer?.endInspect(); hideFlat(); inspecting = false; }
+        else if (viewer?.has(p.id) && viewer.inspect(p.id)) inspecting = true;
+        else if (isFastener(p)) { showFlat(p); inspecting = true; }
+        else return;
         repaintPart();
       };
       const unfocus = () => { if (!focusedPart) return; inspecting = false; app.context = { ...app.context, partId: null }; paint(); fitPanels(false); viewer?.clearFocus(); };
@@ -280,18 +332,19 @@ export default async function show({ app, params, navigate }) {
         else if (b.id === 'sNext') { if (idx >= steps.length - 1) { toast(t('All steps done.'), 'ok'); go(-1); } else go(idx + 1); }
         else if (b.id === 'sPrev') go(idx - 1);
         else if (b.id === 'sReplay') viewer?.play();
-        else if (b.id === 'sInfo' || b.hasAttribute('data-info')) openSheet(infoSheet());
+        else if (b.id === 'sInfo' || b.hasAttribute('data-info')) openSheet(infoSheet(), t('More about this step'));
         else if (b.id === 'sHint') { dismissHint(); paint(); fitPanels(true); }
         else if (b.id === 'sAlone') toggleAlone();
         else if (b.id === 'sMore' || b.id === 'sFlag') {
           const p = app.index.parts.get(focusedPart);
-          if (p) openSheet(partSheet(p, idx >= 0 ? stepParts(app.index, steps[idx]).find((x) => x.part?.id === focusedPart) : null));
+          if (p) openSheet(partSheet(p, idx >= 0 ? stepParts(app.index, steps[idx]).find((x) => x.part?.id === focusedPart) : null), t('More details'));
         }
         else if (b.id === 'sExplode') { exploded = !exploded; b.setAttribute('aria-pressed', String(exploded)); viewer?.setExploded(exploded); }
         else if (b.id === 'sUnfocus') unfocus();
         else if (b.dataset.part) { dismissHint(); focusPart(b.dataset.part); }
       });
       dotsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(+b.dataset.go); });
+      s3d.addEventListener('click', (e) => { const b = e.target.closest('.s-steps [data-go]'); if (b) go(+b.dataset.go); });
       const tools = root.querySelector('#sTools');
       tools.addEventListener('click', (e) => {
         const b = e.target.closest('button');
@@ -325,24 +378,34 @@ export default async function show({ app, params, navigate }) {
 
       let boardFn = null;
       paint();
+      // The card grows and shrinks (warnings, the part card): keep what is behind it in the space it leaves.
+      ro = new ResizeObserver(() => fitPanels(true));
+      ro.observe(panel);
       import('../viewer3d.js').then(({ createViewer }) => {
         const el = root.querySelector('#s3d');
         if (!el?.isConnected) return;
-        viewer = dev.scene ? createViewer(el, { app, device: dev, mode: idx < 0 ? 'overview' : 'step', hotspots: true, autoRotate: true, insets: insets(), onPick: (p) => focusPart(p.id) }) : null;
+        viewer = dev.scene ? createViewer(el, { app, device: dev, mode: idx < 0 ? 'overview' : 'step', hotspots: true, autoRotate: true, insets: insets(), onPick: (p, entry, node) => { if (!inspecting) focusPart(p.id, { entry, node }); } }) : null;
+        has3d = !!viewer;
         if (viewer) {
           try { for (const [id, url] of viewer.thumbnails()) pics.set(id, url); } catch { /* drawings stay */ }
-          if (pics.size && idx >= 0 && !focusedPart) paint();
+          // A part picked before the model was ready: the card is already open, so the model catches up with it.
+          const early = focusedPart, earlyAlone = inspecting;
+          if (!early) paint();
           if (idx >= 0) viewer.setStep(steps[idx].id, { instantCamera: true });
           viewer.setFlags(partFlags());
           tools.hidden = false;
+          if (early && !earlyAlone) { repaintPart(); viewer.focus(early); }
           fitPanels(true); // now that the tool rail is on screen, it gets its own margin
-          // The panel grows and shrinks (warnings, "More details"): keep the model in the space above it.
-          ro = new ResizeObserver(() => fitPanels(true));
-          ro.observe(panel);
           return;
         }
         // No 3D model (or no WebGL): show each step's kit of parts instead.
-        import('./guide.js').then((m) => { boardFn = m.stepBoard; el.classList.add('board-mode'); paint(); });
+        import('./guide.js').then((m) => {
+          boardFn = m.stepBoard;
+          el.classList.add('board-mode');
+          // A part card opened in the meantime stays open; only what is behind it is filled in.
+          if (focusedPart) { paintBoard(); if (!inspecting) repaintPart(); } else paint();
+          fitPanels(false);
+        });
       });
 
       return () => {

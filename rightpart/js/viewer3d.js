@@ -4,7 +4,7 @@
 
 import * as T from '../vendor/three/three.bundle.js';
 import { t } from './core/i18n.js';
-import { headDims, nutDims, washerDims, MATERIALS, sizeLabel, HEADS } from './core/dims.js';
+import { headDims, nutDims, washerDims, MATERIALS, sizeLabel, HEADS, DRIVES } from './core/dims.js';
 import { resolveCode } from './core/model.js';
 
 const UP = new T.Vector3(0, 1, 0);
@@ -720,21 +720,28 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   lead.setAttribute('class', 'vlead');
   over.append(lead);
   container.append(over);
-  let tags = [];      // { el, anchor: Vector3, leader: boolean }
+  let tags = [];      // { el, anchor: Vector3, leader: boolean, node: the place it names, if one }
   let rings = [];     // { el, anchor: Vector3 }
-  let dimLines = [];  // { el, a: Vector3, b: Vector3 }
+  let dimLines = [];  // { el, kind: 'axial' | 'across' | 'name', ... }: marks described on the part's own axis
+  let dimPlace = null; // the one place the dimension marks belong to
   let codeTags = false;
+  let compactTags = false; // the tags of this overlay have dropped their size line to fit
+  let viewWas = '';        // what the tags pointed at, and where, the last time they were placed
+  let settleTags = false;  // seat the tags anew on the next frame
+  let restTimer = 0;
   let leadWas = '';
   let flags = new Map(); // partId -> 'critical' | 'warning': the integrity check's own colours
 
   const clearOverlay = () => {
     for (const x of [...tags, ...rings, ...dimLines]) x.el.remove();
-    tags = []; rings = []; dimLines = [];
+    tags = []; rings = []; dimLines = []; dimPlace = null;
+    compactTags = false; viewWas = ''; settleTags = false;
+    clearTimeout(restTimer);
     lead.replaceChildren();
     leadWas = '';
   };
   const sevClass = (partId) => { const s = flags.get(partId); return s === 'critical' ? ' bad' : s === 'warning' ? ' warn' : ''; };
-  const makeTag = (part, anchor, { leader = false, count = '' } = {}) => {
+  const makeTag = (part, anchor, { leader = false, count = '', node = null } = {}) => {
     const el = document.createElement('div');
     el.className = `vtag${sevClass(part.id)}${leader ? ' led' : ''}`;
     const b = document.createElement('b'); b.dir = 'ltr'; b.textContent = part.id; el.append(b);
@@ -742,7 +749,7 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
     if (size) { const s = document.createElement('span'); s.dir = 'ltr'; s.textContent = size; el.append(s); }
     if (count) { const c = document.createElement('em'); c.textContent = count; el.append(c); }
     over.append(el);
-    tags.push({ el, anchor, leader });
+    tags.push({ el, anchor, leader, node, partId: part.id });
   };
   const makeRing = (anchor, count, partId) => {
     const el = document.createElement('div');
@@ -751,52 +758,70 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
     over.append(el);
     rings.push({ el, anchor });
   };
-  /** The point a group's tag points at: the middle of a run of fasteners, or the object's own spot. */
-  const anchorOf = (e) => {
-    const c = new T.Vector3();
-    if (e.obj.kind === 'fastener') {
-      e.obj.at.forEach((a) => c.add(new T.Vector3(...a)));
-      c.multiplyScalar(1 / e.obj.at.length).addScaledVector(new T.Vector3(...e.obj.dir).normalize(), -8);
-    } else if (e.obj.pos) c.set(...e.obj.pos);
-    else if (e.obj.points) c.set(...e.obj.points[Math.floor(e.obj.points.length / 2)]);
-    return c;
-  };
   const centreOf = (node) => new T.Box3().setFromObject(node).getCenter(new T.Vector3());
+  /** The separate places of one scene object: its nodes, or, for cable ties, the rings inside its one node. */
+  const placesOf = (e) => (e.obj.kind === 'tie' && e.nodes[0]?.children.length ? e.nodes[0].children : e.nodes);
 
-  /** Dimension lines for one part, from its own record. A value the record does not carry is left out. */
-  const buildDims = (part, node) => {
+  /**
+   * The head and how it is driven, from the part's own record: "Button head" / "Hex socket 2 mm".
+   * A size that is only a number is a key size, so the drive is named with it and it cannot be
+   * read as a height. A size that names its own drive (PH1, T10) stands alone.
+   */
+  const headName = (sp) => {
+    const size = sp.driveSize || '';
+    // The size is kept whole and left-to-right inside right-to-left text ("2 mm", not "mm 2").
+    const whole = size ? `\u2068${size}\u2069` : '';
+    const drive = !size || /^\d/.test(size) ? [DRIVES[sp.drive]?.label, whole].filter(Boolean).join(' ') : whole;
+    return [HEADS[sp.head]?.label, drive].filter(Boolean);
+  };
+
+  /**
+   * Dimension marks for one part, from its own record: a value the record does not carry is left out.
+   * Each mark is described on the part's own axis (y = 0 at the bearing face, the tip toward -y);
+   * where it lands on screen is worked out on every frame, so it is right from any side.
+   *   axial  - a length along the axis, drawn beside the part
+   *   across - a diameter, drawn across the part as it is seen, just past one of its ends
+   *   name   - the head, named on a leader line: its height comes from the standard, not from the record
+   */
+  const buildDims = (part, place) => {
     const sp = part.spec || {};
     const mm = (v) => t('{n} mm', { n: v });
-    // role says which side of the part the label belongs on: see placeOverlay.
-    const line = (a, b, label, role) => {
-      if (!label) return;
+    const add = (kind, lines, o) => {
+      const text = [].concat(lines).filter(Boolean);
+      if (!text.length) return;
       const el = document.createElement('div');
-      el.className = 'vdim';
+      el.className = `vdim${kind === 'name' ? ' nm' : ''}`;
       el.dir = 'auto';
-      el.textContent = label;
+      el.dataset.dim = String(dimLines.length);
+      text.forEach((line, i) => { const x = document.createElement(i ? 'span' : 'b'); x.textContent = line; el.append(x); });
       over.append(el);
-      dimLines.push({ el, a, b, role });
+      dimLines.push({ el, kind, ...o });
     };
-    const at = (x, y, z = 0) => new T.Vector3(x, y, z).applyMatrix4(node.matrixWorld);
     const d = sp.d;
     const thread = sp.thread || (d != null ? `M${d}` : '');
-    const across = (y) => (d == null ? null : line(at(-d / 2, y), at(d / 2, y), thread, 'thread'));
     if (part.category === 'screw') {
-      if (sp.length != null) line(at(0, 0), at(0, -sp.length), sp.lengthLabel || mm(sp.length), 'length');
-      across(-Math.min(sp.length || 6, 6) * 0.7);
-      // The head is named, not measured: its height comes from the standard, not from the record.
-      if (sp.head) line(at(0, headDims(sp.head, d || 3).k), at(0, 0), [HEADS[sp.head]?.label, sp.driveSize].filter(Boolean).join(' · '), 'head');
+      const { dk, k } = headDims(sp.head, d || 3);
+      const sunk = sp.head === 'countersunk';
+      if (sp.length != null) add('axial', sp.lengthLabel || mm(sp.length), { y0: -sp.length, y1: 0, r: dk / 2, side: 1 });
+      if (d != null) add('across', thread, { y: -(sp.length ?? 6), r: d / 2, end: -1 });
+      if (sp.head) add('name', headName(sp), { y: sunk ? -k / 2 : k / 2, top: sunk ? 0 : k, r: sunk ? (dk + d) / 4 : dk / 2, side: -1 });
     } else if (part.category === 'nut') {
-      if (sp.m != null) line(at(0, 0), at(0, sp.m), mm(sp.m), 'length');
-      across((sp.m ?? 2) / 2);
+      const n = nutDims(d || 3, sp.variant);
+      const R = (sp.af || n.af) / Math.sqrt(3);
+      if (sp.m != null) add('axial', mm(sp.m), { y0: 0, y1: sp.m, r: R, side: 1 });
+      if (d != null) add('across', thread, { y: sp.m ?? n.m, r: d / 2, rim: R, end: 1 });
     } else if (part.category === 'washer') {
-      if (sp.t != null) line(at(0, 0), at(0, sp.t), mm(sp.t), 'length');
-      if (sp.od != null) line(at(-sp.od / 2, (sp.t ?? 1) / 2), at(sp.od / 2, (sp.t ?? 1) / 2), mm(sp.od), 'thread');
+      const wd = washerDims(d || 3, sp.variant);
+      if (sp.t != null) add('axial', mm(sp.t), { y0: 0, y1: sp.t, r: (sp.od ?? wd.od) / 2, side: 1 });
+      if (sp.od != null) add('across', mm(sp.od), { y: sp.t ?? wd.t, r: sp.od / 2, end: 1 });
     } else if (part.category === 'standoff') {
-      if (sp.length != null) line(at(0, 0), at(0, sp.length), mm(sp.length), 'length');
-      across((sp.length ?? 10) / 2);
-      if (sp.maleLength != null && sp.gender !== 'F-F') line(at(0, -sp.maleLength), at(0, 0), mm(sp.maleLength), 'head');
+      const R = (sp.af || 5.5) / Math.sqrt(3);
+      const male = sp.gender !== 'F-F' && sp.maleLength != null ? sp.maleLength : null;
+      if (sp.length != null) add('axial', mm(sp.length), { y0: 0, y1: sp.length, r: R, side: 1 });
+      if (male != null) add('axial', mm(male), { y0: -male, y1: 0, r: R, side: -1 });
+      if (d != null) add('across', thread, male != null ? { y: -male, r: d / 2, end: -1 } : { y: sp.length ?? 10, r: d / 2, rim: R, end: 1 });
     }
+    dimPlace = dimLines.length ? place : null;
   };
 
   const v = new T.Vector3();
@@ -809,22 +834,63 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
     const end = insets.end || 56;
     return { x0: rtl ? end : 8, x1: rtl ? w - 8 : w - end, y0: insets.top + 6, y1: h - insets.bottom - 6, w, h };
   };
-  /** Keep a tag or ring whole, inside the free area, and clear of the ones already placed. */
-  const settle = (el, x, y, placed) => {
-    const b = band();
-    const hw = (el.offsetWidth || 70) / 2, hh = (el.offsetHeight || 26) / 2;
-    let px = Math.max(b.x0 + hw, Math.min(b.x1 - hw, x));
-    let py = Math.max(b.y0 + hh, Math.min(b.y1 - hh, y));
-    for (let k = 0; k < 8; k++) {
-      const clash = placed.find((q) => Math.abs(q.y - py) < q.hh + hh + 4 && Math.abs(q.x - px) < q.hw + hw + 4);
-      if (!clash) break;
-      py = clash.y + (py >= clash.y ? clash.hh + hh + 6 : -(clash.hh + hh + 6));
-      if (py > b.y1 - hh || py < b.y0 + hh) { py = Math.max(b.y0 + hh, Math.min(b.y1 - hh, clash.y)); px = clash.x + (px >= clash.x ? clash.hw + hw + 6 : -(clash.hw + hw + 6)); }
-      px = Math.max(b.x0 + hw, Math.min(b.x1 - hw, px));
-      py = Math.max(b.y0 + hh, Math.min(b.y1 - hh, py));
+  /** Is a label of this half-size, centred here, whole inside the free area and clear of everything already placed? */
+  const clear = (x, y, hw, hh, placed, b, gap = 4) => x - hw >= b.x0 && x + hw <= b.x1 && y - hh >= b.y0 && y + hh <= b.y1
+    && !placed.some((q) => Math.abs(q.x - x) < q.hw + hw + gap && Math.abs(q.y - y) < q.hh + hh + gap);
+  /**
+   * The clear place nearest to where a label wants to be, looked for over the whole free area, so
+   * the answer never depends on luck: either a place where the label overlaps nothing, or null when
+   * the free area truly has no room left for it. `worse` marks places to take only if nothing else is clear.
+   */
+  const nearestClear = (x, y, hw, hh, placed, b, gap = 4, worse = null) => {
+    if (b.x1 - b.x0 < 2 * hw || b.y1 - b.y0 < 2 * hh) return null;
+    const STEP = 8;
+    const run = (lo, hi) => { const out = []; for (let v = lo; v < hi; v += STEP) out.push(v); out.push(hi); return out; };
+    const xs = run(b.x0 + hw, b.x1 - hw), ys = run(b.y0 + hh, b.y1 - hh);
+    let best = null, bestD = Infinity, bestWorse = false;
+    for (const gy of ys) for (const gx of xs) {
+      let d = (gx - x) ** 2 + (gy - y) ** 2;
+      if (d >= bestD) continue;
+      if (!clear(gx, gy, hw, hh, placed, b, gap)) continue;
+      const bad = !!(worse && worse(gx, gy));
+      if (bad) { d += 1e7; if (d >= bestD) continue; }
+      best = { x: gx, y: gy }; bestD = d; bestWorse = bad;
     }
-    placed.push({ x: px, y: py, hw, hh });
-    return { x: px, y: py };
+    if (!best) return null;
+    // The grid is coarse: slide the last few pixels toward the wanted place, so the label moves smoothly with the part.
+    const ok = (px, py) => clear(px, py, hw, hh, placed, b, gap) && (bestWorse || !(worse && worse(px, py)));
+    for (let k = 0; k < STEP && Math.abs(best.x - x) >= 1 && ok(best.x + Math.sign(x - best.x), best.y); k++) best.x += Math.sign(x - best.x);
+    for (let k = 0; k < STEP && Math.abs(best.y - y) >= 1 && ok(best.x, best.y + Math.sign(y - best.y)); k++) best.y += Math.sign(y - best.y);
+    return best;
+  };
+  /** Does the line from (fx, fy) to (ex, ey) pass through a box given by its middle and half-size? */
+  const lineHitsBox = ({ fx, fy, ex, ey }, b, pad = 2) => {
+    let t0 = 0, t1 = 1;
+    const dx = ex - fx, dy = ey - fy;
+    for (const [p, q] of [[-dx, fx - (b.x - b.hw - pad)], [dx, b.x + b.hw + pad - fx], [-dy, fy - (b.y - b.hh - pad)], [dy, b.y + b.hh + pad - fy]]) {
+      if (p === 0) { if (q < 0) return false; continue; }
+      const k = q / p;
+      if (p < 0) { if (k > t1) return false; if (k > t0) t0 = k; } else { if (k < t0) return false; if (k < t1) t1 = k; }
+    }
+    return t0 <= t1;
+  };
+  /** Do two lines cross? */
+  const linesCross = (a, b) => {
+    const side = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
+    return side(a.fx, a.fy, a.ex, a.ey, b.fx, b.fy) !== side(a.fx, a.fy, a.ex, a.ey, b.ex, b.ey)
+      && side(b.fx, b.fy, b.ex, b.ey, a.fx, a.fy) !== side(b.fx, b.fy, b.ex, b.ey, a.ex, a.ey);
+  };
+  /** The box a place covers on screen. */
+  const screenBox = (node, w, h) => {
+    const bx = new T.Box3().setFromObject(node);
+    if (bx.isEmpty()) return null;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const s = toScreen(new T.Vector3(i & 1 ? bx.max.x : bx.min.x, i & 2 ? bx.max.y : bx.min.y, i & 4 ? bx.max.z : bx.min.z), w, h);
+      if (!s.on) return null;
+      x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y);
+    }
+    return { x0, y0, x1, y1 };
   };
   const placeOverlay = () => {
     const w = container.clientWidth, h = container.clientHeight;
@@ -832,99 +898,273 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
     lead.setAttribute('viewBox', `0 0 ${w} ${h}`);
     const draw = [];
     const r = (n) => Math.round(n * 10) / 10;
-    const placed = [];
-    for (const tag of tags) {
-      const s = toScreen(tag.anchor, w, h);
-      tag.el.style.display = s.on ? '' : 'none';
-      if (!s.on) continue;
-      // A leader tag stands clear of the part so the line between them can be seen.
-      const away = tag.leader ? 54 : 0;
-      const side = document.documentElement.dir === 'rtl' ? -1 : 1;
-      const at = settle(tag.el, s.x + away * side, s.y - away, placed);
-      tag.el.style.left = `${r(at.x)}px`;
-      tag.el.style.top = `${r(at.y)}px`;
-      if (tag.leader) draw.push(`<path d="M${r(s.x)} ${r(s.y)}L${r(at.x)} ${r(at.y)}" class="ld"/><circle cx="${r(s.x)}" cy="${r(s.y)}" r="4" class="ldot"/>`);
-    }
+    const bb = band();
+    const rtl = document.documentElement.dir === 'rtl';
+    // The numbered spots are down already: a tag never covers one.
+    const spots = labels.filter((l) => l.el.style.display !== 'none').map((l) => {
+      const half = Math.max(17, (l.el.offsetWidth || 34) / 2);
+      return { x: parseFloat(l.el.style.left) || 0, y: parseFloat(l.el.style.top) || 0, hw: half + 3, hh: Math.max(17, (l.el.offsetHeight || 34) / 2) + 3, r: half, partId: l.entry.part.id };
+    });
+    // A label's size is measured once and kept: a hidden label would measure as nothing, and reading
+    // sizes every frame makes the browser lay the page out again each time. A tag has two sizes: whole,
+    // and compact (the size line left out).
+    const sizeOf = (it, small = false) => {
+      if (!it.sz || it.szW !== w) {
+        const el = it.el, shown = el.style.display, was = el.classList.contains('compact');
+        el.style.display = '';
+        el.classList.remove('compact');
+        const full = { hw: el.offsetWidth / 2, hh: el.offsetHeight / 2 };
+        el.classList.add('compact');
+        const less = { hw: el.offsetWidth / 2, hh: el.offsetHeight / 2 };
+        el.classList.toggle('compact', was);
+        el.style.display = shown;
+        if (!full.hw || !full.hh) return { hw: 38, hh: small ? 13 : 20 };   // not laid out yet: a careful guess, never kept
+        it.sz = { full, less }; it.szW = w;
+      }
+      return small ? it.sz.less : it.sz.full;
+    };
+    // A ring marks another place of the picked part. It stays on that place: where it would not be
+    // whole and clear there it is left out, never slid onto somewhere it does not belong.
+    const ringSeats = [];
     for (const ring of rings) {
       const s = toScreen(ring.anchor, w, h);
-      const b = band();
-      // A ring belongs on its own place: off the free area it is hidden rather than moved there.
-      const show = s.on && s.x > b.x0 && s.x < b.x1 && s.y > b.y0 && s.y < b.y1;
-      ring.el.style.display = show ? '' : 'none';
-      if (!show) continue;
-      const at = settle(ring.el, s.x, s.y, placed);
-      ring.el.style.left = `${r(at.x)}px`;
-      ring.el.style.top = `${r(at.y)}px`;
+      const { hw, hh } = sizeOf(ring);
+      ring.seat = null;
+      if (!s.on || s.x <= bb.x0 || s.x >= bb.x1 || s.y <= bb.y0 || s.y >= bb.y1) continue;
+      // Kept whole by moving it less than half its own size, so it still stands on its place.
+      const x = Math.max(bb.x0 + hw, Math.min(bb.x1 - hw, s.x)), y = Math.max(bb.y0 + hh, Math.min(bb.y1 - hh, s.y));
+      if (!clear(x, y, hw, hh, spots.concat(ringSeats), bb)) continue;
+      ring.seat = { x, y, hw, hh };
+      ringSeats.push(ring.seat);
     }
-    if (dimLines.length) {
-      // Where the dimension lines lie, before any label is placed.
-      let cx = 0, cy = 0, cn = 0;
-      for (const dm of dimLines) { const a = toScreen(dm.a, w, h), b = toScreen(dm.b, w, h); if (a.on && b.on) { cx += a.x + b.x; cy += a.y + b.y; cn += 2; } }
-      if (cn) { cx /= cn; cy /= cn; }
-      // Each kind of dimension has a side it belongs on: the length under the shank, the thread
-      // above it, the head out beside it. The side is only taken when the line leaves a real
-      // choice; a line running the wrong way falls back to pointing away from the part.
-      const SIDE = { length: [0, 1], thread: [0, -1] };
-      const laid = [];
-      for (const dm of dimLines) {
-        const a = toScreen(dm.a, w, h), b = toScreen(dm.b, w, h);
-        dm.el.style.display = a.on && b.on ? '' : 'none';
-        if (!a.on || !b.on) continue;
-        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-        const ux = dx / len, uy = dy / len;
-        let nx = -uy, ny = ux;
-        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-        const want = dm.role === 'head' ? [mx >= cx ? 1 : -1, 0] : SIDE[dm.role];
-        const along = want ? nx * want[0] + ny * want[1] : 0;
-        if (Math.abs(along) > 0.35) { if (along < 0) { nx = -nx; ny = -ny; } }
-        else if ((mx + nx - cx) ** 2 + (my + ny - cy) ** 2 < (mx - nx - cx) ** 2 + (my - ny - cy) ** 2) { nx = -nx; ny = -ny; }
-        const off = 26;
-        laid.push({ dm, a, b, ux, uy, nx, ny, a2: { x: a.x + nx * off, y: a.y + ny * off }, b2: { x: b.x + nx * off, y: b.y + ny * off } });
+    // A tag may also stand in the strip the tool buttons are in, below the buttons: on a small phone
+    // that strip is a third of the width. The buttons themselves are one more thing to keep clear of.
+    // (Rings and dimension marks keep to the narrower area.)
+    const strip = insets.end || 56;
+    const tb = insets.endBottom ? { ...bb, x0: 8, x1: w - 8 } : bb;
+    const buttons = insets.endBottom ? [{ x: rtl ? strip / 2 : w - strip / 2, y: insets.endBottom / 2, hw: strip / 2, hh: insets.endBottom / 2 }] : [];
+    /**
+     * What a code tag points at. Where its part carries a numbered spot, that spot: the number is
+     * the part's own mark, so "3" and its code read as one, also where two parts share a place
+     * (a washer under a screw head) and their spots stand side by side. Else the part itself.
+     */
+    const aimOf = (tag) => {
+      const own = focused ? null : spots.find((q) => q.partId === tag.partId) || null;
+      if (own) return { x: own.x, y: own.y, on: true, own };
+      return { ...toScreen(tag.anchor, w, h), own: null };
+    };
+    /** The line from a part, or from the rim of its numbered spot, to the nearest edge of its tag. */
+    const lineTo = (s, at) => {
+      let fx = s.x, fy = s.y;
+      if (s.own) { const d = Math.hypot(at.x - s.x, at.y - s.y) || 1; fx = s.x + ((at.x - s.x) / d) * (s.own.r + 1); fy = s.y + ((at.y - s.y) / d) * (s.own.r + 1); }
+      return { fx, fy, ex: Math.max(at.x - at.hw, Math.min(at.x + at.hw, fx)), ey: Math.max(at.y - at.hh, Math.min(at.y + at.hh, fy)) };
+    };
+    /** Would that line run behind the number of another part? */
+    const crossesSpot = (s, at) => {
+      const { fx, fy, ex, ey } = lineTo(s, at);
+      const dx = ex - fx, dy = ey - fy, len2 = dx * dx + dy * dy;
+      return spots.some((q) => {
+        if (q === s.own) return false;
+        const k = len2 ? Math.max(0, Math.min(1, ((q.x - fx) * dx + (q.y - fy) * dy) / len2)) : 0;
+        return Math.hypot(fx + dx * k - q.x, fy + dy * k - q.y) < q.r;
+      });
+    };
+    /** Would a tag here tangle with the tags already seated: its line behind one of them or across its line, or the tag on that line? */
+    const tangles = (s, at, seated) => {
+      const ln = lineTo(s, at);
+      return seated.some((o) => lineHitsBox(ln, o.at) || lineHitsBox(o.line, at) || linesCross(ln, o.line));
+    };
+    /**
+     * The places to try around what a tag points at, with the tag's size and that thing's box. The
+     * place the tag had a moment ago comes first: a tag stays where it is, beside its number, until
+     * that place is taken, so it does not hop about while the view turns. Then the places nearest first.
+     */
+    const around = (tag, s, small, fresh) => {
+      const { hw, hh } = sizeOf(tag, small);
+      const box = s.own ? { x0: s.x - s.own.r, y0: s.y - s.own.r, x1: s.x + s.own.r, y1: s.y + s.own.r }
+        : (tag.node && screenBox(tag.node, w, h)) || { x0: s.x - 10, y0: s.y - 10, x1: s.x + 10, y1: s.y + 10 };
+      const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2, rx = (box.x1 - box.x0) / 2;
+      const mid = (tb.x0 + tb.x1) / 2;
+      // Lean away from the middle of the free area when the part is off to one side; else toward the reading end.
+      const sx = Math.abs(cx - mid) > 40 ? Math.sign(cx - mid) : (rtl ? -1 : 1);
+      const lean = Math.min(rx, 44) + 14;
+      const onPart = (px, py) => px + hw > box.x0 && px - hw < box.x1 && py + hh > box.y0 && py - hh < box.y1;
+      const pts = [];
+      const k = fresh ? null : tag.keep;
+      if (k && k.small === small && !onPart(s.x + k.dx, s.y + k.dy)) pts.push({ x: s.x + k.dx, y: s.y + k.dy, near: true, kept: true });
+      for (const off of [14, 38, 64, 92]) for (const [x, y] of [
+        [cx + sx * lean, box.y0 - off - hh], [cx - sx * lean, box.y0 - off - hh],
+        [cx + sx * lean, box.y1 + off + hh], [cx - sx * lean, box.y1 + off + hh],
+        [cx + sx * (rx + off + hw), cy], [cx - sx * (rx + off + hw), cy],
+      ]) pts.push({ x, y, near: off <= 38 });
+      return { hw, hh, onPart, pts, cx, cy };
+    };
+    /**
+     * Where one leader tag goes: the first of those places that is clear and whose line runs behind
+     * no other number and tangles with no other tag; else the clear place nearest to what it points
+     * at, anywhere in the free area, untangled if there is one; else null.
+     */
+    const seat = (s, a, placed, gap, seated) => {
+      const { hw, hh } = a;
+      const messy = (px, py) => { const at = { x: px, y: py, hw, hh }; return crossesSpot(s, at) || tangles(s, at, seated); };
+      for (const c of a.pts) if (clear(c.x, c.y, hw, hh, placed, tb, gap) && !messy(c.x, c.y)) return { x: c.x, y: c.y, hw, hh, near: c.near };
+      const near = nearestClear(a.cx, a.cy, hw, hh, placed, tb, gap, (px, py) => a.onPart(px, py) || messy(px, py));
+      return near ? { ...near, hw, hh, near: false } : null;
+    };
+    /**
+     * Seat every leader tag around what is already down, or say how many could not be seated.
+     * `fresh` forgets where the tags were. Nothing is drawn yet.
+     */
+    const seatAll = (small, fixed, gap = 4, fresh = false) => {
+      const placed = fixed.slice(), seats = new Map(), seated = [];
+      let failed = 0;
+      const todo = [];
+      for (const tag of tags) {
+        const s = aimOf(tag);
+        if (!s.on) continue;
+        const a = around(tag, s, small, fresh);
+        const free = (c) => clear(c.x, c.y, a.hw, a.hh, fixed, tb, gap);
+        todo.push({ tag, s, a, stays: a.pts[0]?.kept && free(a.pts[0]) ? 1 : 0, open: a.pts.filter((c) => !c.kept && free(c)).length });
       }
-      // No label may be drawn across a dimension line or its end marks, its own included.
-      const segs = [];
-      for (const L of laid) {
-        segs.push([L.a2, L.b2]);
-        for (const p of [L.a2, L.b2]) segs.push([{ x: p.x - L.nx * 5, y: p.y - L.ny * 5 }, { x: p.x + L.nx * 5, y: p.y + L.ny * 5 }]);
+      // First the tags that can stay where they are; then the tag with the fewest places to choose
+      // from, so another does not take its only good one.
+      todo.sort((p, q) => q.stays - p.stays || p.open - q.open);
+      for (const { tag, s, a } of todo) {
+        const at = seat(s, a, placed, gap, seated);
+        if (at) { placed.push(at); seats.set(tag, { s, at }); seated.push({ at, line: lineTo(s, at) }); } else failed++;
       }
-      const onSeg = (box, [p, q]) => {
-        for (let i = 0; i <= 14; i++) {
-          const x = p.x + ((q.x - p.x) * i) / 14, y = p.y + ((q.y - p.y) * i) / 14;
-          if (Math.abs(x - box.x) < box.hw + 3 && Math.abs(y - box.y) < box.hh + 3) return true;
-        }
-        return false;
-      };
-      const taken = [];
-      const free = (box) => !taken.some((o) => Math.abs(o.x - box.x) < o.hw + box.hw + 4 && Math.abs(o.y - box.y) < o.hh + box.hh + 4) && !segs.some((sg) => onSeg(box, sg));
-      laid.forEach((L, k) => {
-        const tick = 5;
-        draw.push(`<path d="M${r(L.a.x + L.nx * 6)} ${r(L.a.y + L.ny * 6)}L${r(L.a2.x + L.nx * 7)} ${r(L.a2.y + L.ny * 7)}M${r(L.b.x + L.nx * 6)} ${r(L.b.y + L.ny * 6)}L${r(L.b2.x + L.nx * 7)} ${r(L.b2.y + L.ny * 7)}" class="dx"/>`);
-        draw.push(`<path data-dl="${k}" d="M${r(L.a2.x)} ${r(L.a2.y)}L${r(L.b2.x)} ${r(L.b2.y)}M${r(L.a2.x - L.nx * tick)} ${r(L.a2.y - L.ny * tick)}L${r(L.a2.x + L.nx * tick)} ${r(L.a2.y + L.ny * tick)}M${r(L.b2.x - L.nx * tick)} ${r(L.b2.y - L.ny * tick)}L${r(L.b2.x + L.nx * tick)} ${r(L.b2.y + L.ny * tick)}" class="dl"/>`);
-        const hw = (L.dm.el.offsetWidth || 60) / 2, hh = (L.dm.el.offsetHeight || 20) / 2;
-        const bb = band();
-        const mid = { x: (L.a2.x + L.b2.x) / 2, y: (L.a2.y + L.b2.y) / 2 };
-        // Straight out from the line first; then further out, then slid along it, until the label
-        // is clear of the other labels and of every end mark.
-        const step = hw + 12;
-        let best = null;
-        for (const out of [16, 26, 38, 52, 68]) {
-          for (const slide of [0, 1, -1, 2, -2]) {
-            const x = Math.max(bb.x0 + hw, Math.min(bb.x1 - hw, mid.x + L.nx * out + L.ux * slide * step));
-            const y = Math.max(bb.y0 + hh, Math.min(bb.y1 - hh, mid.y + L.ny * out + L.uy * slide * step));
-            const box = { x, y, hw, hh };
-            if (free(box)) { best = box; break; }
+      return { seats, failed };
+    };
+    const fixed = spots.concat(ringSeats, buttons);
+    // While the view moves, each tag keeps its place beside its number and the tags stay whole or
+    // compact, so nothing hops or flickers. Once the view has been still for a moment, and at once
+    // when a number appears or goes, the tags are seated anew with nothing remembered: the same
+    // view always ends in the same picture, however it was reached.
+    const aims = tags.map((tag) => { const s = aimOf(tag); return s.on ? `${Math.round(s.x)},${Math.round(s.y)}` : '-'; }).join(' ');
+    const view = `${spots.map((q) => q.partId).join(' ')}|${aims}|${Math.round(tb.x0)},${Math.round(tb.y0)},${Math.round(tb.x1)},${Math.round(tb.y1)}`;
+    if (view !== viewWas) {
+      if (view.split('|')[0] !== viewWas.split('|')[0]) settleTags = true;
+      viewWas = view;
+      clearTimeout(restTimer);
+      if (tags.length) restTimer = setTimeout(() => { settleTags = true; dirty = true; }, 350);
+    }
+    const anew = settleTags;
+    settleTags = false;
+    if (anew) compactTags = false;
+    // Whole tags while they all fit. Where the free area is too small for that (a small phone, a tall
+    // card), every tag drops its size line and they are seated again. They go back to whole only
+    // when there is room to spare, so they do not flicker between the two as the view turns.
+    // Tags that stay where they were must not cost another tag its place: if one is left without, they are all seated anew.
+    const laid = (small) => { const l = seatAll(small, fixed, 4, anew); if (!l.failed || anew) return l; const again = seatAll(small, fixed, 4, true); return again.failed < l.failed ? again : l; };
+    let lay = compactTags && seatAll(false, fixed, 14, true).failed ? null : laid(false);
+    compactTags = !lay || lay.failed > 0;
+    if (compactTags) lay = laid(true);
+    // The part picked for a close-up always keeps its tag: it is seated before the rings, and a ring it would cover gives way.
+    if (lay.failed && focused && ringSeats.length) {
+      lay = seatAll(compactTags, spots.concat(buttons), 4, true);
+      for (const ring of rings) if (ring.seat && [...lay.seats.values()].some(({ at }) => Math.abs(at.x - ring.seat.x) < at.hw + ring.seat.hw + 4 && Math.abs(at.y - ring.seat.y) < at.hh + ring.seat.hh + 4)) ring.seat = null;
+    }
+    for (const tag of tags) {
+      tag.el.classList.toggle('compact', compactTags);
+      let got = lay.seats.get(tag);
+      if (!got && focused) {
+        // No room at all (the free area is smaller than the tag): as near its part as it can be kept on screen.
+        const s = aimOf(tag);
+        if (s.on) { const { hw, hh } = sizeOf(tag, compactTags); got = { s, at: { x: Math.max(bb.x0 + hw, Math.min(bb.x1 - hw, s.x)), y: Math.max(bb.y0 + hh, Math.min(bb.y1 - hh, s.y - 40)), hw, hh } }; }
+      }
+      // A tag with no clear place is left out, not laid over another tag or a numbered spot.
+      tag.el.style.display = got ? '' : 'none';
+      tag.keep = got && got.at.near ? { dx: got.at.x - got.s.x, dy: got.at.y - got.s.y, small: compactTags } : null;
+      if (!got) continue;
+      const { s, at } = got;
+      tag.el.style.left = `${r(at.x)}px`;
+      tag.el.style.top = `${r(at.y)}px`;
+      const { fx, fy, ex, ey } = lineTo(s, at);
+      if (Math.hypot(ex - fx, ey - fy) > 3) draw.push(`<path d="M${r(fx)} ${r(fy)}L${r(ex)} ${r(ey)}" class="ld"/>`);
+      if (!s.own) draw.push(`<circle cx="${r(fx)}" cy="${r(fy)}" r="4" class="ldot"/>`);
+    }
+    for (const ring of rings) {
+      ring.el.style.display = ring.seat ? '' : 'none';
+      if (!ring.seat) continue;
+      ring.el.style.left = `${r(ring.seat.x)}px`;
+      ring.el.style.top = `${r(ring.seat.y)}px`;
+    }
+    if (dimLines.length && dimPlace) {
+      const mw = dimPlace.matrixWorld;
+      const O = (y) => new T.Vector3(0, y, 0).applyMatrix4(mw);              // a point on the part's own axis
+      const axisW = new T.Vector3(0, 1, 0).transformDirection(mw);            // along the part, from the tip to the head
+      const viewW = camera.position.clone().sub(O(0)).normalize();
+      const acrossW = new T.Vector3().crossVectors(axisW, viewW);             // across the part, as it is seen right now
+      const sin = acrossW.length();                                           // 1 from the side, 0 looking down the axis
+      const cos = Math.abs(axisW.dot(viewW));
+      if (sin < 1e-3) acrossW.set(1, 0, 0).applyQuaternion(camera.quaternion); else acrossW.normalize();
+      const S = (p) => toScreen(p, w, h);
+      const c = S(O(0)), c1 = S(O(0).add(acrossW)), cu = S(O(1));
+      let nx = c1.x - c.x, ny = c1.y - c.y;
+      const npx = Math.hypot(nx, ny) || 1;                                     // pixels per millimetre across the part
+      nx /= npx; ny /= npx;
+      // The part's axis on screen, from tip to head; straight up when it points at the eye.
+      let ux = cu.x - c.x, uy = cu.y - c.y;
+      const ul = Math.hypot(ux, uy);
+      if (ul > 0.05 * npx) { ux /= ul; uy /= ul; } else { ux = -ny; uy = nx; if (uy > 0) { ux = -ux; uy = -uy; } }
+      // The side the main length goes on: under the part, or, for a part standing upright, away from the tool buttons.
+      const s0 = Math.abs(ny) > 0.3 ? (ny > 0 ? 1 : -1) : ((nx < 0) !== rtl ? 1 : -1);
+      const boxes = [];
+      const clampBox = (x, y, hw, hh) => ({ x: Math.max(bb.x0 + hw, Math.min(bb.x1 - hw, x)), y: Math.max(bb.y0 + hh, Math.min(bb.y1 - hh, y)), hw, hh });
+      const hit = (p, q) => Math.abs(p.x - q.x) < p.hw + q.hw + 4 && Math.abs(p.y - q.y) < p.hh + q.hh + 4;
+      const out = (dx, dy, hw, hh) => 7 + Math.abs(dx) * hw + Math.abs(dy) * hh;   // from a line to the middle of a label beside it
+      dimLines.forEach((dm, k) => {
+        const hw = (dm.el.offsetWidth || 60) / 2, hh = (dm.el.offsetHeight || 20) / 2;
+        let ok = true, lx = 0, ly = 0, dx = 0, dy = 0, from = null;
+        if (dm.kind === 'axial') {
+          const A = S(O(dm.y0)), B = S(O(dm.y1));
+          // Seen nearly end-on a length cannot be shown: better no mark than one that misleads.
+          ok = A.on && B.on && sin > 0.3;
+          if (ok) {
+            dx = nx * s0 * dm.side; dy = ny * s0 * dm.side;
+            const off = dm.r * npx + 14;
+            const a2 = { x: A.x + dx * off, y: A.y + dy * off }, b2 = { x: B.x + dx * off, y: B.y + dy * off };
+            draw.push(`<path d="M${r(A.x + dx * (off - 11))} ${r(A.y + dy * (off - 11))}L${r(a2.x)} ${r(a2.y)}M${r(B.x + dx * (off - 11))} ${r(B.y + dy * (off - 11))}L${r(b2.x)} ${r(b2.y)}" class="dx"/>`);
+            draw.push(`<path data-dl="${k}" d="M${r(a2.x)} ${r(a2.y)}L${r(b2.x)} ${r(b2.y)}M${r(a2.x - dx * 5)} ${r(a2.y - dy * 5)}L${r(a2.x + dx * 5)} ${r(a2.y + dy * 5)}M${r(b2.x - dx * 5)} ${r(b2.y - dy * 5)}L${r(b2.x + dx * 5)} ${r(b2.y + dy * 5)}" class="dl"/>`);
+            lx = (a2.x + b2.x) / 2 + dx * out(dx, dy, hw, hh); ly = (a2.y + b2.y) / 2 + dy * out(dx, dy, hw, hh);
           }
-          if (best) break;
+        } else if (dm.kind === 'across') {
+          const C0 = O(dm.y);
+          const E1 = S(C0.clone().addScaledVector(acrossW, dm.r)), E2 = S(C0.clone().addScaledVector(acrossW, -dm.r));
+          ok = E1.on && E2.on && Math.hypot(E2.x - E1.x, E2.y - E1.y) >= 6;
+          if (ok) {
+            // Just past that end of the part, along its axis as it is seen.
+            dx = ux * dm.end; dy = uy * dm.end;
+            const shift = (dm.rim ?? dm.r) * npx * cos + 13;
+            const e1 = { x: E1.x + dx * shift, y: E1.y + dy * shift }, e2 = { x: E2.x + dx * shift, y: E2.y + dy * shift };
+            draw.push(`<path d="M${r(E1.x + dx * 3)} ${r(E1.y + dy * 3)}L${r(e1.x)} ${r(e1.y)}M${r(E2.x + dx * 3)} ${r(E2.y + dy * 3)}L${r(e2.x)} ${r(e2.y)}" class="dx"/>`);
+            draw.push(`<path data-dl="${k}" d="M${r(e1.x)} ${r(e1.y)}L${r(e2.x)} ${r(e2.y)}M${r(e1.x - dx * 5)} ${r(e1.y - dy * 5)}L${r(e1.x + dx * 5)} ${r(e1.y + dy * 5)}M${r(e2.x - dx * 5)} ${r(e2.y - dy * 5)}L${r(e2.x + dx * 5)} ${r(e2.y + dy * 5)}" class="dl"/>`);
+            lx = (e1.x + e2.x) / 2 + dx * out(dx, dy, hw, hh); ly = (e1.y + e2.y) / 2 + dy * out(dx, dy, hw, hh);
+          }
+        } else {
+          // The head's name goes where a wide label fits: past the top of the head when the part stands
+          // upright on screen, beside the head (across from the length) when it lies flat.
+          const beyond = Math.abs(uy) >= Math.abs(ux) || sin <= 0.3;
+          if (beyond) { dx = ux; dy = uy; from = S(O(dm.top)); }
+          else { dx = -nx * s0; dy = -ny * s0; from = S(O(dm.y).addScaledVector(acrossW, -dm.r * s0)); }
+          ok = from.on;
+          const reach = 20 + (beyond ? dm.r * npx * cos : 0);
+          lx = from.x + dx * (reach + out(dx, dy, hw, hh) - 7); ly = from.y + dy * (reach + out(dx, dy, hw, hh) - 7);
         }
-        if (!best) {
-          // Nothing fitted: stack it clear of what is already down, inside the free area.
-          let y = mid.y + L.ny * 16, x = mid.x + L.nx * 16;
-          for (const o of taken) if (Math.abs(o.x - x) < o.hw + hw + 4 && Math.abs(o.y - y) < o.hh + hh + 4) y = o.y + o.hh + hh + 7;
-          best = { x: Math.max(bb.x0 + hw, Math.min(bb.x1 - hw, x)), y: Math.max(bb.y0 + hh, Math.min(bb.y1 - hh, y)), hw, hh };
+        dm.el.style.display = ok ? '' : 'none';
+        if (!ok) return;
+        // Beside its own mark; pushed further out, then sideways, only to stay clear of the other labels.
+        let box = clampBox(lx, ly, hw, hh);
+        for (let i = 0; i < 10 && boxes.some((q) => hit(box, q)); i++) box = clampBox(box.x + dx * 8, box.y + dy * 8, hw, hh);
+        for (let i = 0; i < 10 && boxes.some((q) => hit(box, q)); i++) box = clampBox(box.x - dy * 10, box.y + dx * 10, hw, hh);
+        boxes.push(box);
+        dm.el.style.left = `${r(box.x)}px`;
+        dm.el.style.top = `${r(box.y)}px`;
+        if (from) {
+          const ex = Math.max(box.x - hw, Math.min(box.x + hw, from.x)), ey = Math.max(box.y - hh, Math.min(box.y + hh, from.y));
+          if (Math.hypot(ex - from.x, ey - from.y) > 3) draw.push(`<path data-ld="${k}" d="M${r(from.x)} ${r(from.y)}L${r(ex)} ${r(ey)}" class="ld"/>`);
+          draw.push(`<circle cx="${r(from.x)}" cy="${r(from.y)}" r="3.5" class="ldot"/>`);
         }
-        taken.push(best);
-        L.dm.el.style.left = `${r(best.x)}px`;
-        L.dm.el.style.top = `${r(best.y)}px`;
       });
     }
     // Only touch the DOM when the drawing actually changed: this runs on every rendered frame.
@@ -961,15 +1201,20 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   let current = mode === 'overview' ? Infinity : 0;
   let focused = null; // entries shown alone, close up
   let focusPred = null;
-  let focusNode = null; // the one instance the camera flew to
+  let focusNode = null; // the one place the camera flew to
   let inspecting = null; // partId shown on its own with its dimensions
+  let turn = null; // { node }: a fastener turning about its own axis while it is shown alone
+  const hiddenKids = []; // places hidden inside a node that holds several, while one of them is shown alone
+  const restoreKids = () => { for (const k of hiddenKids) k.visible = true; hiddenKids.length = 0; };
   let holdLabels = false;
   let playTimer = 0;
   let fade = null; // { t0, entries }: the step's highlight fading out after the parts have landed
-  let insets = { top: insets0?.top || 0, bottom: insets0?.bottom || 0, end: insets0?.end || 0 }; // px covered by the page's own panels and buttons
-  controls.autoRotateSpeed = 0.8;
-  const spin = (on) => { controls.autoRotate = !!on && !reduce && current === Infinity; dirty = true; };
-  controls.addEventListener('start', () => { if (controls.autoRotate) controls.autoRotate = false; });
+  let insets = { top: insets0?.top || 0, bottom: insets0?.bottom || 0, end: insets0?.end || 0, endBottom: insets0?.endBottom || 0 }; // px covered by the page's own panels and buttons
+  const TURN_SPEED = 0.8;
+  controls.autoRotateSpeed = TURN_SPEED;
+  const spin = (on) => { controls.autoRotateSpeed = TURN_SPEED; controls.autoRotate = !!on && !reduce && current === Infinity; dirty = true; };
+  // A hand on the model stops whatever was turning by itself.
+  controls.addEventListener('start', () => { if (controls.autoRotate) controls.autoRotate = false; turn = null; });
   let exploded = false;
   let ghost = false;
   let anim = null;
@@ -979,9 +1224,27 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   let running = true;
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+  /** The enclosure's walls are see-through inside a step so the work can be seen; one object can be asked for solid. */
+  const applyWalls = (solid = null) => {
+    for (const e of groups) {
+      const wm = e.nodes[0]?.userData.wallMat;
+      if (!wm) continue;
+      const xr = current !== Infinity && e !== solid;
+      wm.transparent = xr; wm.opacity = xr ? 0.2 : 1; wm.depthWrite = !xr; wm.needsUpdate = true;
+    }
+  };
+  /** The plain backdrop behind a part shown alone: white, black and clear parts all stand out on it. */
+  const stage = (on) => {
+    container.classList.toggle('alone', !!on);
+    if (on) container.style.setProperty('--stage-y', `${Math.round((insets.top + (container.clientHeight || 0) - insets.bottom) / 2)}px`);
+  };
+
   const applyVisibility = () => {
     focused = null;
     fade = null;
+    turn = null;
+    restoreKids();
+    stage(false);
     for (const e of groups) {
       const visible = e.base || e.stepIdx <= current || ghost;
       const isGhost = !e.base && e.stepIdx > current && ghost;
@@ -995,12 +1258,7 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       it.node.position.copy(pos);
       it.node.quaternion.copy(it.final.quat);
     }
-    for (const e of groups) {
-      const wm = e.nodes[0]?.userData.wallMat;
-      if (!wm) continue;
-      const xr = current !== Infinity;
-      wm.transparent = xr; wm.opacity = xr ? 0.2 : 1; wm.depthWrite = !xr; wm.needsUpdate = true;
-    }
+    applyWalls();
     setLabels(current === Infinity ? [] : groups.filter((e) => e.stepIdx === current));
     rebuildOverlay();
     dirty = true;
@@ -1008,24 +1266,32 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
 
   /** Tags for the step's parts, or, once a part is picked, that part's tag, rings and leader line. */
   function rebuildOverlay() {
-    if (inspecting) return; // the dimension lines own the layer
+    if (inspecting) return; // the dimension marks own the layer
     clearOverlay();
+    root.updateMatrixWorld(true);
     if (focused) {
       const part = focused.find((e) => e.part)?.part;
-      const nodes = focused.flatMap((e) => e.nodes);
+      const nodes = focused.flatMap((e) => placesOf(e));
       if (!part) return;
-      root.updateMatrixWorld(true);
       nodes.forEach((node, i) => {
         const count = nodes.length > 1 ? t('{k} of {n}', { k: i + 1, n: nodes.length }) : '';
-        if (node === focusNode || nodes.length === 1) makeTag(part, centreOf(node), { leader: true, count });
+        if (node === focusNode || nodes.length === 1) makeTag(part, centreOf(node), { leader: true, count, node });
         else makeRing(centreOf(node), count, part.id);
       });
       return;
     }
-    if (!codeTags) return;
-    const list = (current === Infinity ? groups : groups.filter((e) => e.stepIdx === current))
-      .filter((e) => e.part && (e.base || e.stepIdx <= current || current === Infinity));
-    for (const e of list) makeTag(e.part, anchorOf(e));
+    // Codes belong to a step. Over the whole product they would be a pile of twenty or more tags.
+    if (!codeTags || current === Infinity) return;
+    // One tag per part of the step, on one real place of it and joined to it by a line: a tag in
+    // the middle of four screws names none of them.
+    const seen = new Set();
+    for (const e of groups) {
+      if (e.stepIdx !== current || !e.part || seen.has(e.part.id)) continue;
+      const place = placesOf(e)[0];
+      if (!place) continue;
+      seen.add(e.part.id);
+      makeTag(e.part, centreOf(place), { leader: true });
+    }
   }
 
   // ---------- Framing ----------
@@ -1133,6 +1399,7 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       dirty = true;
     }
     if (controls.update()) dirty = true;
+    if (turn) { turn.node.rotateY(Math.min(0.05, ((now - (turn.at || now)) / 1000) * 0.55)); turn.at = now; dirty = true; }
     if (anim) {
       const el = now - anim.t0;
       for (const a of anim.its) {
@@ -1191,7 +1458,11 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
     if (!hit) return null;
     const id = hit.object.userData.pickId;
     const entry = groups.find((g) => g.obj.id === id);
-    return entry ? { entry, x: ev.clientX - r.left, y: ev.clientY - r.top } : null;
+    if (!entry) return null;
+    const places = placesOf(entry);
+    let node = null;
+    for (let o = hit.object; o && !node; o = o.parent) if (places.includes(o)) node = o;
+    return { entry, node, x: ev.clientX - r.left, y: ev.clientY - r.top };
   };
   const isVisible = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
   const showTip = (p) => {
@@ -1222,7 +1493,7 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
     lastTap = { t: now, x: e.clientX, y: e.clientY };
     const p = pick(e);
     showTip(p);
-    if (p?.entry.part) onPick?.(p.entry.part, p.entry);
+    if (p?.entry.part) onPick?.(p.entry.part, p.entry, p.node);
   });
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || down) return;
@@ -1242,33 +1513,44 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   document.addEventListener('visibilitychange', onVis);
 
   /**
-   * Show one part close up: the camera flies to one instance of it, in its place, and stops when
-   * that one fills about a third of the view. Everything else turns to glass; the other places of
-   * the same part keep a ring and a count.
+   * Show one part close up: the camera flies to one place of it and stops when that one fills about
+   * a third of the view. Everything else turns to glass; the other places keep a ring and a count.
+   * A part can be fitted in more than one step: the places of the step on screen come first (or of
+   * the step whose place the worker tapped), and "k of n" counts only those.
    */
-  const focusOn = (pred) => {
+  const focusOn = (pred, hint = null) => {
     const shown = (e) => e.base || e.stepIdx <= current;
     const list = groups.filter((e) => shown(e) && pred(e));
     if (!list.length) return false;
+    const wantStep = hint?.entry && list.includes(hint.entry) ? hint.entry.stepIdx : current;
+    const here = list.filter((e) => e.stepIdx === wantStep);
+    const own = here.length ? here : list;
+    clearTimeout(playTimer); // a fly-in still waiting to start would pull the part out of the close-up
+    restoreKids();
+    stage(false);
     inspecting = null;
+    turn = null;
     ground.visible = true;
     anim = null;
     fade = null;
     holdLabels = false;
     for (const it of items) { it.node.position.copy(it.final.pos); it.node.quaternion.copy(it.final.quat); }
     for (const e of groups) {
-      const mine = list.includes(e);
-      for (const n of e.nodes) n.visible = shown(e) || mine;
+      const mine = own.includes(e);
+      for (const n of e.nodes) n.visible = shown(e);
       ghostOn(e, !mine && shown(e));
       highlightOn(e, false);
     }
-    focused = list;
+    applyWalls();
+    focused = own;
     focusPred = pred;
     spin(false);
     root.updateMatrixWorld(true);
-    // The instance nearest the camera: the one the worker is looking at.
-    const nodes = list.flatMap((e) => e.nodes);
-    focusNode = nodes.reduce((best, n) => (centreOf(n).distanceTo(camera.position) < centreOf(best).distanceTo(camera.position) ? n : best), nodes[0]);
+    const nodes = own.flatMap((e) => placesOf(e));
+    // The place that was tapped; else the one the hint's object starts with; else the nearest to the eye.
+    focusNode = hint?.node && nodes.includes(hint.node) ? hint.node
+      : hint?.entry && own.includes(hint.entry) ? placesOf(hint.entry)[0]
+        : nodes.reduce((best, n) => (centreOf(n).distanceTo(camera.position) < centreOf(best).distanceTo(camera.position) ? n : best), nodes[0]);
     // margin 3: the part fills about a third of what the panels leave visible.
     const { center, dist } = fitPoints(cornersOf([focusNode]), dir0(), camera, { frac: visFrac(), margin: 3, minR: 3 });
     flyTo({ pos: center.clone().addScaledVector(dir0(), clampDist(dist)).toArray(), target: center.toArray() });
@@ -1283,34 +1565,66 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
     const room = Math.min(Math.max(80, b.y1 - b.y0), Math.max(80, b.x1 - b.x0));
     return Math.min(3.4, Math.max(1.3, room / Math.max(56, room - 2 * 92)));
   };
+  /**
+   * From where to look at a part shown alone. A screw or standoff is seen from the side, a little
+   * from its head, so its length can be read; a nut or washer is seen on its face. The eye swings
+   * the short way round from where it already is.
+   */
+  const viewDirFor = (e, place) => {
+    const cur = dir0();
+    if (e.obj.kind !== 'fastener') return cur;
+    const axis = new T.Vector3(0, 1, 0).transformDirection(place.matrixWorld); // from the tip to the head
+    let side = cur.clone().addScaledVector(axis, -cur.dot(axis));
+    if (side.lengthSq() < 0.04) side = new T.Vector3(0, 1, 0).cross(axis);
+    if (side.lengthSq() < 0.04) side = new T.Vector3(1, 0, 0).cross(axis);
+    side.normalize();
+    const flat = e.part.category === 'nut' || e.part.category === 'washer';
+    return side.multiplyScalar(flat ? 0.55 : 0.9).addScaledVector(axis, flat ? 0.84 : 0.42).normalize();
+  };
 
-  /** The part on its own, large and turning slowly, with the dimensions its record carries. */
-  const inspectOn = (partId) => {
+  /**
+   * The part on its own, large, with the dimensions its record carries. One place of it is shown,
+   * and nothing else. A fastener turns slowly about its own axis, so its marks stay still and every
+   * side of it comes round; anything else is walked around.
+   */
+  const inspectOn = (partId, { keepView = false } = {}) => {
     const list = groups.filter((e) => e.part?.id === partId);
-    const node = list[0]?.nodes[0];
-    if (!node) return false;
+    const all = list.flatMap((e) => placesOf(e));
+    // The place the worker was looking at, if it is one of this part's; else its first place.
+    const place = all.includes(focusNode) ? focusNode : all[0];
+    if (!place) return false;
+    const entry = list.find((e) => placesOf(e).includes(place));
+    clearTimeout(playTimer);
     anim = null;
     fade = null;
     holdLabels = false;
-    for (const it of items) { it.node.position.copy(it.final.pos); it.node.quaternion.copy(it.final.quat); }
+    restoreKids();
+    if (!keepView) for (const it of items) { it.node.position.copy(it.final.pos); it.node.quaternion.copy(it.final.quat); }
     for (const e of groups) { for (const n of e.nodes) n.visible = false; ghostOn(e, false); highlightOn(e, false); }
-    node.visible = true;
+    for (let o = place; o && o !== root; o = o.parent) o.visible = true;
+    if (place.parent && place.parent !== root) for (const sib of place.parent.children) if (sib !== place && sib.visible) { sib.visible = false; hiddenKids.push(sib); }
+    applyWalls(entry); // a wall that is see-through in the product is solid when it is the thing being looked at
     ground.visible = false;
     focused = list;
     focusPred = null;
-    focusNode = node;
+    focusNode = place;
     inspecting = partId;
     setLabels([]);
     clearOverlay();
+    stage(true);
     root.updateMatrixWorld(true);
-    // Large, but with room left for the dimension labels: they stand about 70 px clear of the part,
-    // so the part itself gets the free area less that much on each side.
-    const { center, dist } = fitPoints(cornersOf([node]), dir0(), camera, { frac: visFrac(), margin: labelMargin(), minR: 2 });
-    flyTo({ pos: center.clone().addScaledVector(dir0(), clampDist(dist)).toArray(), target: center.toArray() });
-    buildDims(list[0].part, node);
-    // Turning slowly shows every face; with "reduce motion" it simply stands still.
-    controls.autoRotate = !reduce;
-    controls.autoRotateSpeed = 0.55;
+    const dir = keepView ? dir0() : viewDirFor(entry, place);
+    // Large, but with room left for the dimension labels beside it.
+    const { center, dist } = fitPoints(cornersOf([place]), dir, camera, { frac: visFrac(), margin: labelMargin(), minR: 2 });
+    flyTo({ pos: center.clone().addScaledVector(dir, clampDist(dist)).toArray(), target: center.toArray() });
+    buildDims(entry.part, place);
+    // With "reduce motion" nothing turns.
+    const own = entry.obj.kind === 'fastener';
+    if (!keepView) {
+      turn = own && !reduce ? { node: place } : null;
+      controls.autoRotate = !own && !reduce;
+      controls.autoRotateSpeed = 0.55;
+    }
     dirty = true;
     return true;
   };
@@ -1322,7 +1636,9 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
 
   const api = {
     /** Fly to a part (by id) or a scene object (by its id) and show it alone. */
-    focus(partId) { return focusOn((e) => e.part?.id === partId || e.obj.id === partId); },
+    focus(partId, hint = null) { return focusOn((e) => e.part?.id === partId || e.obj.id === partId, hint); },
+    /** Is this part drawn in the 3D model at all? */
+    has(partId) { return groups.some((e) => e.part?.id === partId && placesOf(e).length > 0); },
     clearFocus() {
       if (!focused) return;
       focusPred = null;
@@ -1341,10 +1657,12 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
     endInspect() {
       const id = inspecting;
       if (!id) return;
+      const place = focusNode;
       inspecting = null;
       ground.visible = true;
       controls.autoRotate = false;
-      focusOn((e) => e.part?.id === id);
+      // Back to the same place it was lifted from.
+      focusOn((e) => e.part?.id === id, { entry: groups.find((e) => placesOf(e).includes(place)), node: place });
     },
     /** A code tag on every part of the current step at once. */
     setCodeTags(on) { codeTags = !!on; rebuildOverlay(); dirty = true; },
@@ -1353,6 +1671,8 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
     setFlags(map) { flags = map instanceof Map ? map : new Map(Object.entries(map || {})); rebuildOverlay(); dirty = true; },
     /** Zoom in (k < 1) or out (k > 1) about the point the camera looks at. */
     zoomBy(k) {
+      // A zoom asked for while the camera is still flying lands the flight first, so it is not undone.
+      if (camAnim) { camera.position.copy(camAnim.p1); controls.target.copy(camAnim.t1); camAnim = null; }
       const dir = camera.position.clone().sub(controls.target);
       const want = Math.min(controls.maxDistance, Math.max(controls.minDistance, dir.length() * k));
       camera.position.copy(controls.target).addScaledVector(dir.normalize(), want);
@@ -1386,15 +1706,15 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       if (animate) playTimer = setTimeout(playStep, instantCamera ? 50 : 450);
     },
     /** Keep the model clear of the page's own panels and buttons (px from each edge of the view). */
-    setInsets(top = 0, bottom = 0, { refit = true, end = insets.end } = {}) {
+    setInsets(top = 0, bottom = 0, { refit = true, end = insets.end, endBottom = insets.endBottom } = {}) {
       const big = Math.abs(insets.top - top) > 24 || Math.abs(insets.bottom - bottom) > 24;
-      if (Math.abs(insets.top - top) < 2 && Math.abs(insets.bottom - bottom) < 2 && insets.end === end) { dirty = true; return; }
-      insets = { top, bottom, end };
+      if (Math.abs(insets.top - top) < 2 && Math.abs(insets.bottom - bottom) < 2 && insets.end === end && insets.endBottom === endBottom) { dirty = true; return; }
+      insets = { top, bottom, end, endBottom };
       applyOffset();
       dirty = true;
       if (!refit || !big) return;
-      if (inspecting) inspectOn(inspecting);
-      else if (focused && focusPred) focusOn(focusPred);
+      if (inspecting) inspectOn(inspecting, { keepView: true });
+      else if (focused && focusPred) focusOn(focusPred, { entry: groups.find((e) => placesOf(e).includes(focusNode)), node: focusNode });
       else if (!focused) flyTo(fitted(current === Infinity ? scn.overview : scn.cameras?.[steps[current]?.id] || scn.overview));
     },
     /** 3D pictures of single parts on a clear background, for part lists: Map(partId -> PNG data URL). */
@@ -1457,6 +1777,7 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       running = false;
       cancelAnimationFrame(raf);
       clearTimeout(playTimer);
+      clearTimeout(restTimer);
       ro.disconnect();
       document.removeEventListener('visibilitychange', onVis);
       controls.dispose();

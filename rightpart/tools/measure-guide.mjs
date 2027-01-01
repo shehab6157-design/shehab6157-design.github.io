@@ -4,7 +4,13 @@
 // Serves the folder, drives Chrome over the DevTools protocol, and checks what the eye would:
 // how much of the screen the card covers, that every control is on screen, and that every tag,
 // ring and dimension label is whole, inside the free area, clear of the other labels and never
-// drawn across a dimension line. Two screen sizes, English and Hebrew, four views each.
+// drawn across a dimension line. It also checks that each dimension label stands by its own mark,
+// that a code tag never covers a numbered spot, that the whole product shows no code tags, that a
+// part used in two steps is counted for the step on screen, and that no part code is cut short.
+// The code tags are measured again after the view is dragged round and zoomed out and in: they are
+// placed anew whenever the view moves, so one look at rest proves little.
+// Two screen sizes, English and Hebrew. Each run starts a new page and checks which language it is
+// really in: a run that only says "Hebrew" proves nothing about Hebrew.
 // It needs a browser, so it is not part of `node --test`.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -109,15 +115,63 @@ const PROBE = `(() => {
       return { k: e.dataset.dl, segs, ...R(e) };
     }),
     free: { top: dots ? Math.round(dots.getBoundingClientRect().bottom) : 0, bottom: panel ? Math.round(panel.getBoundingClientRect().top) : innerHeight },
+    spots: [...document.querySelectorAll('.vhot')].filter(vis).map((e) => ({ text: e.textContent.trim(), ...R(e) })),
+    // Each dimension label with the distance from its box to every mark: its own must be the nearest.
+    dimPairs: [...document.querySelectorAll('.vdim')].filter(vis).map((el) => {
+      const b = el.getBoundingClientRect();
+      const dist = (p) => {
+        const n = (p.getAttribute('d').match(/-?\\d+(?:\\.\\d+)?/g) || []).map(Number);
+        let best = Infinity;
+        for (let i = 0; i <= 10; i++) { const x = n[0] + ((n[2] - n[0]) * i) / 10, y = n[1] + ((n[3] - n[1]) * i) / 10; best = Math.min(best, Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom))); }
+        return Math.round(best);
+      };
+      const marks = [...document.querySelectorAll('.vlead path[data-dl], .vlead path[data-ld]')].map((p) => ({ k: p.dataset.dl ?? p.dataset.ld, d: dist(p) }));
+      const own = marks.find((m) => m.k === el.dataset.dim);
+      return { text: el.textContent.trim(), own: own ? own.d : null, nearest: marks.length ? Math.min(...marks.map((m) => m.d)) : null };
+    }),
+    cutCodes: [...document.querySelectorAll('#sPanel .pcode, #sPanel .psize, #sPanel .code')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim()),
+    codesButtonHidden: !!document.querySelector('#sCodes')?.hidden,
+    stage: !!document.querySelector('#s3d')?.classList.contains('alone'),
   };
 })()`;
 
+// A place on the model to start a drag from: on the 3D canvas itself, in the free area, clear of
+// the numbered spots and the tool buttons, with room for the whole drag on screen.
+const dragStart = (dx, dy) => `(() => {
+  const d = document.querySelector('#sDots').getBoundingClientRect(), p = document.querySelector('#sPanel').getBoundingClientRect();
+  const boxes = [...document.querySelectorAll('.vhot, #sTools .sbtn')].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0);
+  const free = (x, y) => !boxes.some((b) => x > b.left - 8 && x < b.right + 8 && y > b.top - 8 && y < b.bottom + 8) && document.elementFromPoint(x, y)?.tagName === 'CANVAS';
+  for (let y = Math.round(p.top) - 16; y > d.bottom + 12; y -= 10) for (let x = 16; x < innerWidth - 16; x += 10) {
+    const ex = x + (${dx}), ey = y + (${dy});
+    if (ex < 8 || ex > innerWidth - 8 || ey < d.bottom + 6 || ey > p.top - 6) continue;
+    if (free(x, y)) return { x, y };
+  }
+  return null;
+})()`;
+/** Drag the model with the mouse, as a finger would turn it. Returns false when there was nowhere to start. */
+async function drag(dx, dy) {
+  const from = await evalJs(dragStart(dx, dy));
+  if (!from) return false;
+  await call('Input.dispatchMouseEvent', { type: 'mousePressed', x: from.x, y: from.y, button: 'left', buttons: 1, clickCount: 1 });
+  for (let i = 1; i <= 8; i++) await call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: from.x + (dx * i) / 8, y: from.y + (dy * i) / 8, button: 'left', buttons: 1 });
+  await call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: from.x + dx, y: from.y + dy, button: 'left', buttons: 0, clickCount: 1 });
+  return true;
+}
+// The view is moved like this while the codes are shown, and the labels measured after every move.
+const MOVES = [['drag', -70, 0], ['drag', -70, 10], ['zoom', 'out'], ['drag', 140, 20], ['drag', 90, -20], ['zoom', 'in'], ['zoom', 'in'], ['drag', -60, 10], ['zoom', 'out'], ['drag', -100, -10]];
+
+let langScript = null;
 async function at(w, h, lang) {
   await call('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true });
   const out = { label: `NOVA-1 ${lang} (${w}x${h})` };
-  await call('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('rightpart.settings', JSON.stringify({ lang: '${lang}' })); addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='*,*::before,*::after{animation:none!important;transition:none!important}';document.head.append(s);})` });
+  // The language is read when a page starts. So each run starts a new page: moving from one step's
+  // address to another's inside the same page would keep the language of the run before.
+  if (langScript) await call('Page.removeScriptToEvaluateOnNewDocument', { identifier: langScript });
+  langScript = (await call('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('rightpart.settings', JSON.stringify({ lang: '${lang}' })); } catch { /* a blank page has no storage */ } addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='*,*::before,*::after{animation:none!important;transition:none!important}';document.head.append(s);})` })).identifier;
+  await call('Page.navigate', { url: 'about:blank' });
   await call('Page.navigate', { url: `${base}/index.html#/show/NOVA-1/S7` });
   await wait(2600);
+  out.pageLang = await evalJs(`document.documentElement.lang + ' ' + (document.documentElement.dir || 'ltr')`);
   out.step = await evalJs(PROBE);
   await evalJs(`document.querySelector('#sPanel [data-part="100-0234"]')?.click()`);
   await wait(1500);
@@ -135,6 +189,37 @@ async function at(w, h, lang) {
   await evalJs(`document.querySelector('#sCodes')?.click()`);
   await wait(900);
   out.codes = await evalJs(PROBE);
+  // The same step from other angles and distances.
+  out.codesMoved = [];
+  for (const [kind, a, b] of MOVES) {
+    const done = kind === 'drag' ? await drag(a, b) : await evalJs(`(() => { const b = document.querySelector('#sTools [data-zoom="${a}"]'); if (b) b.click(); return !!b; })()`);
+    await wait(650);
+    out.codesMoved.push({ move: kind === 'drag' ? `dragged ${a},${b}` : `zoomed ${a}`, done, m: await evalJs(PROBE) });
+  }
+  await evalJs(`document.querySelector('#sTools [data-zoom="reset"]')?.click()`);
+  await wait(900);
+  // The whole product: the codes stay switched on, but none are shown there.
+  await evalJs(`document.querySelector('#sDots [data-go="-1"]')?.click()`);
+  await wait(1600);
+  out.whole = await evalJs(PROBE);
+  // A part fitted in two steps (100-0234 in steps 7 and 9): step 9 counts its own six.
+  await evalJs(`location.hash = '#/show/NOVA-1/S9'`);
+  await wait(2400);
+  await evalJs(`document.querySelector('#sCodes[aria-pressed="true"]')?.click(); document.querySelector('#sPanel [data-part="100-0234"]')?.click()`);
+  await wait(1500);
+  out.closeUp9 = await evalJs(PROBE);
+  // A light part alone (the top cover) stands on the stage.
+  await evalJs(`document.querySelector('#sUnfocus')?.click()`);
+  await wait(600);
+  await evalJs(`document.querySelector('#sPanel [data-part="200-1003"]')?.click()`);
+  await wait(1400);
+  await evalJs(`document.querySelector('#sAlone')?.click()`);
+  await wait(1500);
+  out.coverAlone = await evalJs(PROBE);
+  // "As required" parts (step 5): their codes whole, also in the longer Hebrew wording.
+  await evalJs(`document.querySelector('#sAlone')?.click(); document.querySelector('#sUnfocus')?.click(); location.hash = '#/show/NOVA-1/S5'`);
+  await wait(2000);
+  out.step5 = await evalJs(PROBE);
   return out;
 }
 
@@ -179,6 +264,14 @@ const report = (name, m, { cap = null, needTags = 0, needDims = 0, railClear = f
     if (crosses(d, sg)) fails.push(`${name}: dimension label "${d.text}" is drawn across a dimension line (label ${d.left}..${d.right}/${d.top}..${d.bottom}, segment ${JSON.stringify(sg)})`);
   }
   if (m.tools) for (const x of tagsIn) if (hit(x, m.tools)) fails.push(`${name}: tag "${x.text}" sits under the tool buttons`);
+  // A code tag never covers a numbered spot: the spots say where to start.
+  for (const x of tagsIn) for (const sp of m.spots) if (hit(x, sp)) fails.push(`${name}: tag "${x.text}" covers numbered spot ${sp.text}`);
+  // Each dimension label stands by its own mark, nearer to it than to any other.
+  for (const d of m.dimPairs) {
+    ok(d.own != null, `${name}: dimension label "${d.text}" has no mark of its own`);
+    if (d.own != null) ok(d.own <= d.nearest + 2 && d.own <= 30, `${name}: dimension label "${d.text}" is ${d.own}px from its own mark (the nearest mark is ${d.nearest}px away)`);
+  }
+  for (const c of m.cutCodes) fails.push(`${name}: the code "${c}" is cut short`);
   if (railClear) for (const b of m.toolBtns) {
     console.log(`    tool "${b.label}" y ${b.top}..${b.bottom} ${b.bottom <= m.panel.top ? 'clear' : 'UNDER THE CARD'}`);
     ok(b.bottom <= m.panel.top, `${name}: tool button "${b.label}" is covered by the card`);
@@ -188,13 +281,33 @@ const report = (name, m, { cap = null, needTags = 0, needDims = 0, railClear = f
 try {
   for (const [w, h, lang] of [[390, 844, 'en'], [360, 640, 'en'], [390, 844, 'he'], [360, 640, 'he']]) {
     const r = await at(w, h, lang);
+    console.log(`\n===== ${r.label}: the page runs in "${r.pageLang}" =====`);
+    ok(r.pageLang === (lang === 'he' ? 'he rtl' : 'en ltr'), `${r.label}: the page is in "${r.pageLang}", not in ${lang}: this run measured the wrong language`);
     report(`${r.label} step card`, r.step);
     report(`${r.label} close-up`, r.closeUp, { cap: 45, needTags: 1 });
     report(`${r.label} see it alone`, r.alone, { cap: 45, needDims: 3 });
     report(`${r.label} see it alone, turned`, r.aloneTurned, { cap: 45, needDims: 3 });
     report(`${r.label} show codes, step 3`, r.codes, { needTags: 3, railClear: true });
+    r.codesMoved.forEach(({ move, done, m }, i) => {
+      const name = `${r.label} show codes, step 3, view moved ${i + 1} (${move})`;
+      ok(done, `${name}: the move could not be made`);
+      // Every part of this step has one numbered spot: where the spot is on screen, its code is too.
+      report(name, m, { needTags: Math.min(3, m.spots.length) });
+      ok(m.tags.length === 3, `${name}: ${m.tags.length} code tags exist, expected 3`);
+    });
+    // The view really moved: else the checks above measured the same picture ten times.
+    ok(new Set(r.codesMoved.map(({ m }) => JSON.stringify(m.spots.map((sp) => [sp.left, sp.top])))).size >= 6, `${r.label} show codes: dragging and zooming did not move the view`);
+    report(`${r.label} whole product, codes on`, r.whole);
+    ok(r.whole.tags.filter((x) => x.shown).length === 0, `${r.label}: the whole product shows ${r.whole.tags.filter((x) => x.shown).length} code tags (expected none)`);
+    ok(r.whole.codesButtonHidden, `${r.label}: the codes button is offered on the whole product`);
+    report(`${r.label} close-up in step 9`, r.closeUp9, { cap: 45, needTags: 1 });
+    ok(r.closeUp9.tags.some((x) => x.shown && /(?:of|מתוך)\D*6\D*$/.test(x.text)), `${r.label}: step 9 does not count its own six places: ${JSON.stringify(r.closeUp9.tags.map((x) => x.text))}`);
+    report(`${r.label} top cover alone`, r.coverAlone, { cap: 45 });
+    ok(r.coverAlone.stage, `${r.label}: a part shown alone is not on the stage backdrop`);
+    report(`${r.label} step 5 card`, r.step5);
   }
-  if (fails.length) console.log('\n' + fails.length + ' FAILURES:\n  ' + fails.join('\n  '));
+  // A failed run also ends with an error code, so a script or a tired eye cannot take it for a pass.
+  if (fails.length) { console.log('\n' + fails.length + ' FAILURES:\n  ' + fails.join('\n  ')); process.exitCode = 1; }
   else console.log('\nAll layout checks pass.');
 } finally {
   ws.close();
