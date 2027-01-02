@@ -88,6 +88,7 @@ One address per project (January 2027), made so a search for a project leads to 
 - **Then, in this order**: how it works, results, what it cannot do yet, how to run it, questions, the other projects. Plain words, first person, no claim that the project's read-me does not make.
 - **The messenger** is called Scam-Checking Messenger on its website, because ScamShield is the name of Singapore's official anti-scam app; the page says so.
 - **For search**: one `h1`, a title under 62 characters that starts with the project's name, a description under 165, a canonical address, a preview image in `og/`, structured data, and all text in the HTML.
+- **Copyright**: the last line of each website says what the code allows, in the same words as the project's `LICENSE` and read-me, and links to `/copyright/`. Core Defense, RightPart and the portfolio: all rights reserved. MCP Security Proxy: AGPL-3.0. Animal detection and S.O.S: team projects, MIT. All others: PolyForm Strict 1.0.0. When a rule changes, change the license file, the read-me, the website and `/copyright/` together.
 
 ## Intro film
 

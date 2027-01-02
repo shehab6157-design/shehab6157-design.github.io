@@ -18,6 +18,7 @@ My flagship project, APIS, defends a network the way a honeybee colony defends i
 - `hudward-icon.webp`: Hudward's app icon, for its title in the intro film and the app screens in its 3D world.
 - `og.jpg`: the 1200 by 630 preview image shown when the link is shared.
 - **The project websites.** Every project has its own address, so a search can lead straight to it: [`core-defense/`](https://shehab6157-design.github.io/core-defense/), [`mcp-security-proxy/`](https://shehab6157-design.github.io/mcp-security-proxy/), [`on-road-animal-detection-system/`](https://shehab6157-design.github.io/on-road-animal-detection-system/), [`sos-sustainable-orbit-sweeper/`](https://shehab6157-design.github.io/sos-sustainable-orbit-sweeper/), [`scam-checking-messenger/`](https://shehab6157-design.github.io/scam-checking-messenger/), [`personal-ai-assistant/`](https://shehab6157-design.github.io/personal-ai-assistant/) and [`rightpart-work-instructions/`](https://shehab6157-design.github.io/rightpart-work-instructions/). Each is one HTML file with its text in the page, a working demo and its own colour; they share `project.css`. The demos follow the real code of each project. [APIS](https://shehab6157-design.github.io/apis-lateral-movement-detector/) and the [solar screen](https://shehab6157-design.github.io/bio-inspired-solar-screen/) have their websites in their own repos.
+- `copyright/`: what people may do with my work, the license of each project and how to ask. Every website links to it at the bottom.
 - `og/`: the preview image of each project website. `rightpart-console.webp` and `rightpart-check.webp` are pictures of the RightPart app for its website.
 - `robots.txt`, `sitemap.xml`, `favicon-32.png`, `apple-touch-icon.png`: search and icon files. `sitemap.xml` lists every website above for Google; add a line there when a new one goes live.
 - `google3e54a755c004345b.html`: shows Google Search Console that the site is mine. Keep it, or Google stops showing its reports.
@@ -33,3 +34,7 @@ My flagship project, APIS, defends a network the way a honeybee colony defends i
 
 - GitHub profile: https://github.com/shehab6157-design
 - LinkedIn: https://www.linkedin.com/in/shehab-shibli
+
+## License
+
+Copyright (c) 2026-2027 Shehab Shibli. All rights reserved. You may read the code and use the websites and the RightPart demo. Copying the code, text, pictures or design into other work, and using them in a product, a service or a company, need my written permission. See [`LICENSE`](LICENSE) and the [rules in plain words](https://shehab6157-design.github.io/copyright/). Parts made by others keep their own licenses.

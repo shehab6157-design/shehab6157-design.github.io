@@ -132,6 +132,7 @@ textarea{min-height:132px;resize:vertical}
 footer{padding-block:34px 44px;border-top:1px solid rgb(227 176 75 / .14);font-size:15px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 26px;align-items:baseline}
 footer p{margin-right:auto}
+footer .legal{flex-basis:100%;margin:6px 0 0;color:var(--wax-3)}
 
 /* narrow but wide-shaped screens, such as a phone on its side: less room beside the picture */
 @media (max-width:1100px) and (min-aspect-ratio:4/5){

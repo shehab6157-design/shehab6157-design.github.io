@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MCP Security Proxy: behavior monitoring for AI agents</title>
-<meta name="description" content="Sits between an AI agent and its tools, logs every call, learns what is normal and flags what does not fit. Free Python project by Shehab Shibli, with a live demo.">
+<meta name="description" content="Sits between an AI agent and its tools, logs every call, learns what is normal and flags what does not fit. Python project by Shehab Shibli, with a live demo.">
 <meta name="author" content="Shehab Shibli">
 <meta name="theme-color" content="#0D0905">
 <link rel="canonical" href="https://shehab6157-design.github.io/mcp-security-proxy/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Shehab Shibli">
 <meta property="og:title" content="MCP Security Proxy: behavior monitoring for AI agents">
-<meta property="og:description" content="Sits between an AI agent and its tools, logs every call, learns what is normal and flags what does not fit. Free Python project by Shehab Shibli, with a live demo.">
+<meta property="og:description" content="Sits between an AI agent and its tools, logs every call, learns what is normal and flags what does not fit. Python project by Shehab Shibli, with a live demo.">
 <meta property="og:url" content="https://shehab6157-design.github.io/mcp-security-proxy/">
 <meta property="og:image" content="https://shehab6157-design.github.io/og/mcp-security-proxy.jpg">
 <meta property="og:image:width" content="1200">
@@ -29,7 +29,7 @@
 <link rel="stylesheet" href="/project.css">
 <style>:root{--c:#B38CFF}</style>
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://shehab6157-design.github.io/mcp-security-proxy/", "url": "https://shehab6157-design.github.io/mcp-security-proxy/", "name": "MCP Security Proxy: behavior monitoring for AI agents", "description": "Sits between an AI agent and its tools, logs every call, learns what is normal and flags what does not fit. Free Python project by Shehab Shibli, with a live demo.", "isPartOf": {"@id": "https://shehab6157-design.github.io/#website"}, "about": {"@id": "https://shehab6157-design.github.io/mcp-security-proxy/#project"}, "author": {"@id": "https://shehab6157-design.github.io/#shehab"}}, {"@type": "SoftwareSourceCode", "@id": "https://shehab6157-design.github.io/mcp-security-proxy/#project", "name": "MCP Security Proxy", "description": "Sits between an AI agent and its tools, logs every call, learns what is normal and flags what does not fit. Free Python project by Shehab Shibli, with a live demo.", "url": "https://shehab6157-design.github.io/mcp-security-proxy/", "image": "https://shehab6157-design.github.io/og/mcp-security-proxy.jpg", "author": {"@id": "https://shehab6157-design.github.io/#shehab"}, "inLanguage": "en", "dateModified": "2027-01-02", "codeRepository": "https://github.com/shehab6157-design/mcp-security-proxy", "programmingLanguage": "Python", "license": "https://opensource.org/license/mit", "keywords": "MCP, Model Context Protocol, AI agent security, anomaly detection, audit log, red team, purple team"}, {"@type": "Person", "@id": "https://shehab6157-design.github.io/#shehab", "name": "Shehab Shibli", "url": "https://shehab6157-design.github.io/"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Shehab Shibli", "item": "https://shehab6157-design.github.io/"}, {"@type": "ListItem", "position": 2, "name": "MCP Security Proxy", "item": "https://shehab6157-design.github.io/mcp-security-proxy/"}]}]}
+{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://shehab6157-design.github.io/mcp-security-proxy/", "url": "https://shehab6157-design.github.io/mcp-security-proxy/", "name": "MCP Security Proxy: behavior monitoring for AI agents", "description": "Sits between an AI agent and its tools, logs every call, learns what is normal and flags what does not fit. Python project by Shehab Shibli, with a live demo.", "isPartOf": {"@id": "https://shehab6157-design.github.io/#website"}, "about": {"@id": "https://shehab6157-design.github.io/mcp-security-proxy/#project"}, "author": {"@id": "https://shehab6157-design.github.io/#shehab"}}, {"@type": "SoftwareSourceCode", "@id": "https://shehab6157-design.github.io/mcp-security-proxy/#project", "name": "MCP Security Proxy", "description": "Sits between an AI agent and its tools, logs every call, learns what is normal and flags what does not fit. Python project by Shehab Shibli, with a live demo.", "url": "https://shehab6157-design.github.io/mcp-security-proxy/", "image": "https://shehab6157-design.github.io/og/mcp-security-proxy.jpg", "author": {"@id": "https://shehab6157-design.github.io/#shehab"}, "inLanguage": "en", "dateModified": "2027-01-02", "codeRepository": "https://github.com/shehab6157-design/mcp-security-proxy", "programmingLanguage": "Python", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "copyrightHolder": {"@id": "https://shehab6157-design.github.io/#shehab"}, "copyrightYear": 2026, "usageInfo": "https://shehab6157-design.github.io/copyright/", "keywords": "MCP, Model Context Protocol, AI agent security, anomaly detection, audit log, red team, purple team"}, {"@type": "Person", "@id": "https://shehab6157-design.github.io/#shehab", "name": "Shehab Shibli", "url": "https://shehab6157-design.github.io/"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Shehab Shibli", "item": "https://shehab6157-design.github.io/"}, {"@type": "ListItem", "position": 2, "name": "MCP Security Proxy", "item": "https://shehab6157-design.github.io/mcp-security-proxy/"}]}]}
 </script>
 </head>
 <body>
@@ -158,6 +158,7 @@ python3 -m detector.detector logs/calls.jsonl   <span class="k"># check the call
   <a href="/#contact">Contact me</a>
   <a href="https://www.linkedin.com/in/shehab-shibli">LinkedIn</a>
   <a href="https://github.com/shehab6157-design/mcp-security-proxy">Code on GitHub</a>
+  <p class="legal">© 2026–2027 Shehab Shibli. The code is open source under AGPL-3.0, so a changed version has to stay open too. <a href="/copyright/">Copyright and use</a></p>
 </div></footer>
 <script>(function(){
   // The same checks and limits as detector/detector.py

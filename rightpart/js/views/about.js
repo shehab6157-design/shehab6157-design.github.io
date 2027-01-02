@@ -68,6 +68,11 @@ export default async function about() {
         <h2>Built with</h2>
         <p class="small muted">three.js (MIT) for 3D · TensorFlow.js and MobileNet v1 (Apache 2.0) for on-device photo identification · ZXing (Apache 2.0) for barcodes and the animated QR codes of light sync · pdf.js (Apache 2.0) for reading PDF work instructions · supabase-js (MIT) for the optional company server · Claude, only for the optional AI answers on a company's own server. Everything else is plain HTML, CSS and JavaScript with no build step. The demo device, its parts, codes and suppliers are fictional.</p>
       </section>
+
+      <section class="stack tight">
+        <h2>Copyright</h2>
+        <p class="small muted">© 2026–2027 Shehab Shibli. All rights reserved. You are welcome to use this demo. Using RightPart in a factory or a company, or copying any part of it, needs my written permission: <a href="mailto:shehab6157@gmail.com">shehab6157@gmail.com</a>. The parts named above keep their own licenses. <a href="/copyright/">Copyright and use</a></p>
+      </section>
       </div>
     </div>`,
   };

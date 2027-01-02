@@ -218,3 +218,7 @@ node tools/problems-md.mjs
 ## Credits
 
 [three.js](https://threejs.org) (MIT), [TensorFlow.js](https://www.tensorflow.org/js) and MobileNet v1 weights (Apache 2.0), [ZXing](https://github.com/zxing-js/library) (Apache 2.0), [supabase-js](https://github.com/supabase/supabase-js) (MIT) and [pdf.js](https://mozilla.github.io/pdf.js/) (Apache 2.0). The Nova-1, its parts, codes and suppliers are fictional.
+
+## License
+
+Copyright (c) 2026-2027 Shehab Shibli. All rights reserved. You may use the demo and read the code. Anything else, including use in a factory or a company, needs my written permission: shehab6157@gmail.com. The parts named under Credits keep their own licenses.
