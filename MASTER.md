@@ -72,7 +72,7 @@ APIS keeps the hive: the comb is its world and the page's home. Every other proj
 - **Hero**: the name in Bodoni Moda, the thesis, the lede, actions and three credentials, left; the comb, right (on phones, above). A glass console narrates APIS's real layers while you attack: *The Queen* (baseline), *Alarm Broadcast* (one signal, watched), *Quorum Consensus* (the pattern repeats, confirmed), *Containment* (sealed for review).
 - **Results**: five results in a gold-ruled ledger, each with its project gem: two from APIS's December 2026 re-test, one from Core Defense's lab tests, and two awards.
 - **The flagship card**: the live sketch with **How I tested it** under it, the project beside it (on narrow screens the project comes first). Its numbers come from the December 2026 re-test on LANL's data, the weak spot is stated beside them, and a line under them says where the first, higher numbers are.
-- **Store badge** (Hudward's card): the app's own icon, "Try Hudward on Anna", a line on where it lives and how long a try takes, and a gold Open Hudward; the whole badge is the link.
+- **Store badge** (Hudward's card): the app's own icon, "Try Hudward on Anna", a line on where it lives and how long a try takes, and a gold Open Hudward; the whole badge is the link. Off the card for now (January 2027); its styles stay.
 - **Glass cells** (project cards): dark smoked glass with a bevel, a gem-coloured rim that lights while the card is in view, the live sketch in a bevelled window with an Examine button.
 - **Examine**: a dialog with a full-size live sketch, a colour legend and numbered steps.
 - **Timeline, credentials, skills, contact**: the same panels and hairlines; validity bars fill like honey; skill gems light per project.
