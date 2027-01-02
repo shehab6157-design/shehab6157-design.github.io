@@ -19,33 +19,168 @@ export function webglAvailable() {
   } catch { return false; }
 }
 
+// ---------- Surfaces drawn in code ----------
+// Every texture here is painted on a canvas when the page runs: no image files, no requests.
+// Each is at most 256 px, made once per viewer and shared by every material that wants it.
+const TEX_SIZE = 256;
+/** Repeatable pseudo-random, so a part looks the same on every visit. */
+const hash = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+
+/** Value noise that tiles: a lattice of `cell` random values, smoothed. */
+function valueNoise(size, cell, seed) {
+  const lat = new Float32Array(cell * cell);
+  for (let i = 0; i < lat.length; i++) lat[i] = hash(i + seed * 977);
+  const out = new Float32Array(size * size);
+  const sm = (t) => t * t * (3 - 2 * t);
+  for (let y = 0; y < size; y++) {
+    const fy = (y / size) * cell, y0 = Math.floor(fy), ty = sm(fy - y0);
+    for (let x = 0; x < size; x++) {
+      const fx = (x / size) * cell, x0 = Math.floor(fx), tx = sm(fx - x0);
+      const a = lat[(y0 % cell) * cell + (x0 % cell)], b = lat[(y0 % cell) * cell + ((x0 + 1) % cell)];
+      const c = lat[((y0 + 1) % cell) * cell + (x0 % cell)], d = lat[((y0 + 1) % cell) * cell + ((x0 + 1) % cell)];
+      out[y * size + x] = (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
+    }
+  }
+  return out;
+}
+
+function canvasOf(size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  return c;
+}
+
+/**
+ * A grey tile for roughnessMap: 1 leaves the material's own roughness, less makes it glossier.
+ * `streak` stretches the noise along one axis, which is what brushed metal looks like.
+ */
+function grainTexture(size, cell, depth, seed, streak = 1) {
+  const n = valueNoise(size, cell, seed);
+  const m = streak > 1 ? valueNoise(size, Math.max(2, Math.round(cell / streak)), seed + 31) : null;
+  const c = canvasOf(size);
+  const g = c.getContext('2d');
+  const img = g.createImageData(size, size);
+  for (let i = 0; i < size * size; i++) {
+    let v = n[i];
+    if (m) v = 0.45 * v + 0.55 * m[i];
+    const grey = Math.round(255 * (1 - depth + depth * v));
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = grey;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new T.CanvasTexture(c);
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.colorSpace = T.LinearSRGBColorSpace; // read as numbers, not as colour
+  return t;
+}
+
+/** A normal map of the moulded, slightly pebbled face that plastic comes out of a tool with. */
+function mouldNormalTexture(size, cell, amp, seed) {
+  const n = valueNoise(size, cell, seed);
+  const at = (x, y) => n[((y + size) % size) * size + ((x + size) % size)];
+  const c = canvasOf(size);
+  const g = c.getContext('2d');
+  const img = g.createImageData(size, size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = (at(x + 1, y) - at(x - 1, y)) * amp, dy = (at(x, y + 1) - at(x, y - 1)) * amp;
+    const len = Math.hypot(dx, dy, 1);
+    const i = (y * size + x) * 4;
+    img.data[i] = Math.round(((-dx / len) * 0.5 + 0.5) * 255);
+    img.data[i + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255);
+    img.data[i + 2] = Math.round((1 / len) * 0.5 * 255 + 127.5);
+    img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new T.CanvasTexture(c);
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.colorSpace = T.LinearSRGBColorSpace;
+  return t;
+}
+
+/**
+ * A normal map of one thread: crest, flank, root, flank, as a 60 degree ISO profile.
+ * One tile is one pitch, and the ridge shifts a whole tile across the width, so wrapping it once
+ * around a shank and repeating it (length / pitch) times up the axis draws a real helix. The same
+ * tile serves every pitch and every diameter: the geometry's own UVs set how often it repeats.
+ */
+function threadNormalTexture(size) {
+  const c = canvasOf(size);
+  const g = c.getContext('2d');
+  const img = g.createImageData(size, size);
+  const FLANK = Math.tan(Math.PI / 6); // half of the 60 degree included angle
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size, v = y / size;
+      let t = (v - u) % 1; if (t < 0) t += 1;
+      // crest 1/8, flank down 3/8, root 1/8, flank up 3/8
+      const slope = t < 0.125 ? 0 : t < 0.5 ? -FLANK : t < 0.625 ? 0 : FLANK;
+      const ny = -slope;
+      const len = Math.hypot(ny, 1);
+      const i = (y * size + x) * 4;
+      img.data[i] = 128;
+      img.data[i + 1] = Math.round(((ny / len) * 0.5 + 0.5) * 255);
+      img.data[i + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255);
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = new T.CanvasTexture(c);
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.colorSpace = T.LinearSRGBColorSpace;
+  return t;
+}
+
 // ---------- Materials ----------
 function makeMaterials() {
   const cache = new Map();
+  const tex = new Map();
+  /** Each tile is painted once and then shared; `repeat` is part of the tile, so it must not vary. */
+  const sharedTex = (key, make, rx, ry) => {
+    if (!tex.has(key)) { const t = make(); t.repeat.set(rx, ry); tex.set(key, t); }
+    return tex.get(key);
+  };
+  // A faint grain in the roughness, stretched a little, so metal stops reading as one flat surface.
+  const grain = () => sharedTex('grain', () => grainTexture(TEX_SIZE, 48, 0.2, 3, 4), 3, 3);
+  // The finer, rounder grain of a painted or moulded face, with a shallow bump to go with it.
+  const mould = () => sharedTex('mould', () => grainTexture(TEX_SIZE, 26, 0.26, 7), 2, 2);
+  const mouldN = () => sharedTex('mouldN', () => mouldNormalTexture(TEX_SIZE, 26, 3.2, 7), 2, 2);
+  const thread = () => sharedTex('thread', () => threadNormalTexture(TEX_SIZE), 1, 1);
   const std = (key, o) => {
-    if (!cache.has(key)) cache.set(key, new T.MeshStandardMaterial(o));
+    if (!cache.has(key)) cache.set(key, new (o.transmission ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)(o));
     return cache.get(key);
   };
+  /** A metal face: its own colour and roughness, with the shared grain on top. */
+  const metalFace = (key, o) => std(key, { ...o, roughnessMap: grain() });
+  /** A moulded face: the shared grain and a shallow moulded bump. */
+  const mouldFace = (key, o) => std(key, { ...o, roughnessMap: mould(), normalMap: mouldN(), normalScale: new T.Vector2(0.3, 0.3) });
   return {
     cache,
+    tex,
     metal(code) {
       const c = MATERIALS[code]?.color;
-      if (code === 'nylon') return std('nylon', { color: 0xf3eee1, roughness: 0.62, metalness: 0 });
-      if (code === 'black-oxide') return std('bo', { color: 0x2c3036, roughness: 0.42, metalness: 0.75 });
+      if (code === 'nylon') return mouldFace('nylon', { color: 0xf3eee1, roughness: 0.62, metalness: 0 });
+      if (code === 'black-oxide') return metalFace('bo', { color: 0x2c3036, roughness: 0.42, metalness: 0.75 });
       const col = c ? mix(c[0], c[1], 0.38) : '#c4cad2';
-      return std('m-' + code, { color: col, roughness: code === 'brass-ni' ? 0.26 : 0.3, metalness: 1 });
+      return metalFace('m-' + code, { color: col, roughness: code === 'brass-ni' ? 0.26 : 0.3, metalness: 1 });
     },
-    sheet: () => std('sheet', { color: 0xc4cad3, roughness: 0.48, metalness: 0.55 }),
-    dark: () => std('dark', { color: 0x1c2026, roughness: 0.5, metalness: 0.4 }),
-    paint: () => std('paint', { color: 0xe6e9ee, roughness: 0.62, metalness: 0.05 }),
-    plastic: (c = 0x22262b) => std('pl-' + c, { color: c, roughness: 0.6, metalness: 0 }),
-    pcb: () => std('pcb', { color: 0x1d7a4a, roughness: 0.55, metalness: 0.05 }),
-    chip: () => std('chip', { color: 0x1a1d22, roughness: 0.45, metalness: 0.1 }),
-    ivory: () => std('ivory', { color: 0xf1ede2, roughness: 0.5, metalness: 0 }),
+    /** The shank of a screw, stud or standoff: the same metal with the thread cut into it. */
+    threaded(code) {
+      const base = this.metal(code);
+      return std('th-' + code, { color: base.color.getHex(), roughness: Math.min(0.55, base.roughness + 0.1), metalness: base.metalness, roughnessMap: grain(), normalMap: thread(), normalScale: new T.Vector2(1.15, 1.15) });
+    },
+    sheet: () => metalFace('sheet', { color: 0xc4cad3, roughness: 0.48, metalness: 0.55 }),
+    dark: () => metalFace('dark', { color: 0x1c2026, roughness: 0.5, metalness: 0.4 }),
+    paint: () => mouldFace('paint', { color: 0xe6e9ee, roughness: 0.62, metalness: 0.05 }),
+    plastic: (c = 0x22262b) => mouldFace('pl-' + c, { color: c, roughness: 0.6, metalness: 0 }),
+    pcb: () => mouldFace('pcb', { color: 0x1d7a4a, roughness: 0.55, metalness: 0.05 }),
+    chip: () => mouldFace('chip', { color: 0x1a1d22, roughness: 0.45, metalness: 0.1 }),
+    ivory: () => mouldFace('ivory', { color: 0xf1ede2, roughness: 0.5, metalness: 0 }),
     glass: () => std('glass', { color: 0x0f1a26, roughness: 0.12, metalness: 0.2, emissive: 0x0b2440, emissiveIntensity: 0.35 }),
-    psu: () => std('psu', { color: 0xaeb6bf, roughness: 0.38, metalness: 0.85 }),
-    copper: () => std('cu', { color: 0xd9b48a, roughness: 0.3, metalness: 1 }),
+    psu: () => metalFace('psu', { color: 0xaeb6bf, roughness: 0.38, metalness: 0.85 }),
+    copper: () => metalFace('cu', { color: 0xd9b48a, roughness: 0.3, metalness: 1 }),
     recess: () => std('recess', { color: 0x14171b, roughness: 0.7, metalness: 0.2 }),
+    /** The inside of a drive recess: seen from within, so only its back faces are drawn. */
+    cavity: () => std('cavity', { color: 0x15181c, roughness: 0.78, metalness: 0.35, side: T.BackSide }),
     /** Materials a generic model names: a key below, or a colour such as "#ff7a1a". */
     named(m) {
       const N = {
@@ -60,16 +195,18 @@ function makeMaterials() {
         wood: { color: 0xc9a46b, roughness: 0.82, metalness: 0 },
         brass: { color: 0xd9b25c, roughness: 0.3, metalness: 1 },
         'acrylic-orange': { color: 0xff7a1a, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.42, depthWrite: false },
-        'acrylic-clear': { color: 0xdfeefa, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.35, depthWrite: false },
+        'acrylic-clear': { color: 0xeaf6ff, roughness: 0.06, metalness: 0, transmission: 0.94, thickness: 4, ior: 1.49, specularIntensity: 1, clearcoat: 0.2 },
         'led-green': { color: 0x2bd46b, roughness: 0.3, metalness: 0, emissive: 0x2bd46b, emissiveIntensity: 1.4 },
         'led-blue': { color: 0x5b7bff, roughness: 0.3, metalness: 0, emissive: 0x5b7bff, emissiveIntensity: 1.6 },
         laser: { color: 0x7a5cff, roughness: 0.2, metalness: 0, emissive: 0x8f6bff, emissiveIntensity: 3 },
         burn: { color: 0x3b2614, roughness: 0.9, metalness: 0 },
         warning: { color: 0xf5c518, roughness: 0.5, metalness: 0 },
       };
-      if (typeof m === 'string' && /^#[0-9a-f]{6}$/i.test(m)) return std('c-' + m, { color: m, roughness: 0.5, metalness: 0.1 });
+      if (typeof m === 'string' && /^#[0-9a-f]{6}$/i.test(m)) return metalFace('c-' + m, { color: m, roughness: 0.5, metalness: 0.1 });
       if (m === 'pcb') return this.pcb();
-      return std('n-' + m, N[m] || N['plastic-grey']);
+      const o = N[m] || N['plastic-grey'];
+      if (o.transmission) return std('n-' + m, o);
+      return (o.metalness ?? 0) >= 0.5 ? metalFace('n-' + m, o) : mouldFace('n-' + m, o);
     },
   };
 }
@@ -114,31 +251,76 @@ function extrudeY(shape, depth, bevel = 0) {
   return g;
 }
 
-function driveDecal(drive, dk, size, mat) {
+/**
+ * The outlines a driver cuts into a head, and how deep each one goes, as a share of the head height.
+ * Pozidriv is a Phillips cross plus four fine lines at 45 degrees, the same marks js/draw.js draws,
+ * so the two can be told apart at a glance.
+ */
+function driveCuts(drive, dk, size, k) {
   const r = dk / 2;
-  let shape = null;
+  const cuts = [];
+  const poly = (pts, depth) => cuts.push({ pts, depth });
   if (drive === 'phillips' || drive === 'pozidriv') {
     const a = r * 0.62, w = r * 0.17;
-    shape = new T.Shape();
-    const pts = [[-a, -w], [-w, -w], [-w, -a], [w, -a], [w, -w], [a, -w], [a, w], [w, w], [w, a], [-w, a], [-w, w], [-a, w]];
-    pts.forEach(([x, y], i) => shape[i ? 'lineTo' : 'moveTo'](x, y));
-    shape.closePath();
+    poly([[-a, -w], [-w, -w], [-w, -a], [w, -a], [w, -w], [a, -w], [a, w], [w, w], [w, a], [-w, a], [-w, w], [-a, w]], k * 0.55);
+    if (drive === 'pozidriv') {
+      // Four fine lines at 45 degrees, clear of the cross: a tick must start beyond the cross's
+      // own corner at that angle, or the two outlines meet and neither can be cut cleanly.
+      const tw = w * 0.26;
+      const r0 = w * 2.6, r1 = Math.max(w * 3.2, a * 0.78);
+      for (let i = 0; i < 4; i++) {
+        const ang = Math.PI / 4 + (i * Math.PI) / 2;
+        const c = Math.cos(ang), sn = Math.sin(ang);
+        poly([[c * r0 - sn * tw, sn * r0 + c * tw], [c * r1 - sn * tw, sn * r1 + c * tw], [c * r1 + sn * tw, sn * r1 - c * tw], [c * r0 + sn * tw, sn * r0 - c * tw]], k * 0.22);
+      }
+    }
   } else if (drive === 'torx') {
-    const R = r * 0.5, ri = r * 0.34;
-    shape = new T.Shape();
-    for (let i = 0; i <= 60; i++) { const t = (i / 60) * Math.PI * 2; const rr = (R + ri) / 2 + ((R - ri) / 2) * Math.cos(6 * t); shape[i ? 'lineTo' : 'moveTo'](rr * Math.cos(t), rr * Math.sin(t)); }
+    const R = r * 0.5, ri = r * 0.34, pts = [];
+    for (let i = 0; i < 60; i++) { const t = (i / 60) * Math.PI * 2; const rr = (R + ri) / 2 + ((R - ri) / 2) * Math.cos(6 * t); pts.push([rr * Math.cos(t), rr * Math.sin(t)]); }
+    poly(pts, k * 0.55);
   } else if (drive === 'hex') {
-    shape = hexShape(Math.min(parseFloat(size) || r * 0.7, r * 1.4));
+    const af = Math.min(parseFloat(size) || r * 0.7, r * 1.4), R = af / Math.sqrt(3), pts = [];
+    for (let i = 0; i < 6; i++) { const a = (Math.PI / 3) * i; pts.push([R * Math.cos(a), R * Math.sin(a)]); }
+    poly(pts, k * 0.62);
   } else if (drive === 'slotted') {
-    const w = r * 0.1; shape = new T.Shape(); shape.moveTo(-r * 0.95, -w); shape.lineTo(r * 0.95, -w); shape.lineTo(r * 0.95, w); shape.lineTo(-r * 0.95, w); shape.closePath();
+    const w = r * 0.1;
+    poly([[-r * 0.95, -w], [r * 0.95, -w], [r * 0.95, w], [-r * 0.95, w]], k * 0.42);
   }
-  if (!shape) return null;
-  const g = new T.ShapeGeometry(shape, 8);
-  g.rotateX(-Math.PI / 2);
-  return new T.Mesh(g, mat);
+  if (!cuts.length) return null;
+  const outer = Math.max(...cuts.flatMap((c) => c.pts.map(([x, y]) => Math.hypot(x, y))));
+  return { cuts, outer };
 }
 
-function headLathe(head, dk, k, d) {
+const shapeOf = (pts) => { const s = new T.Shape(); pts.forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); s.closePath(); return s; };
+const holeOf = (pts) => { const h = new T.Path(); [...pts].reverse().forEach(([x, y], i) => h[i ? 'lineTo' : 'moveTo'](x, y)); h.closePath(); return h; };
+
+/**
+ * The flat face around the recess, with the driver's outlines cut out of it, and the cavity under
+ * each outline. The cavity is drawn from the inside (back faces only), so looking into a head shows
+ * its walls and its floor rather than a mark painted on the top.
+ */
+function driveRecess(rec, rFace, yFace, mats, faceMat) {
+  const g = new T.Group();
+  const face = new T.Shape();
+  face.absarc(0, 0, rFace, 0, Math.PI * 2, false);
+  for (const c of rec.cuts) face.holes.push(holeOf(c.pts));
+  const plate = new T.Mesh(new T.ShapeGeometry(face, 10), faceMat);
+  plate.geometry.rotateX(-Math.PI / 2);
+  plate.position.y = yFace;
+  plate.castShadow = false;
+  g.add(plate);
+  for (const c of rec.cuts) {
+    const geo = new T.ExtrudeGeometry(shapeOf(c.pts), { depth: c.depth, bevelEnabled: false, curveSegments: 10 });
+    geo.rotateX(Math.PI / 2); // extrude downward, into the head
+    const m = new T.Mesh(geo, mats.cavity());
+    m.position.y = yFace;
+    m.castShadow = false;
+    g.add(m);
+  }
+  return g;
+}
+
+function headProfile(head, dk, k, d) {
   const r = dk / 2;
   const pts = [];
   if (head === 'button') {
@@ -147,36 +329,62 @@ function headLathe(head, dk, k, d) {
   } else if (head === 'socket') pts.push([0, k], [r * 0.9, k], [r, k * 0.9], [r, 0], [d / 2, 0]);
   else if (head === 'cheese') pts.push([0, k], [r * 0.85, k], [r, k * 0.85], [r, 0], [d / 2, 0]);
   else pts.push([0, k], [r * 0.5, k], [r * 0.82, k * 0.88], [r * 0.97, k * 0.55], [r, k * 0.15], [r, 0], [d / 2, 0]);
+  return pts;
+}
+/** Where the head's own surface sits at this radius, so the recess face meets it exactly. */
+function headFaceY(head, dk, k, d, rFace) {
+  const pts = headProfile(head, dk, k, d);
+  const i = pts.findIndex(([x]) => x > rFace);
+  if (i <= 0) return k;
+  const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+  return y0 + ((y1 - y0) * (rFace - x0)) / (x1 - x0 || 1);
+}
+/** The head, optionally opened at the middle so a recess can be set into it. */
+function headLathe(head, dk, k, d, rFace = 0) {
+  let pts = headProfile(head, dk, k, d);
+  if (rFace > 0) {
+    const i = pts.findIndex(([x]) => x > rFace);
+    if (i > 0) pts = [[rFace, headFaceY(head, dk, k, d, rFace)], ...pts.slice(i)];
+  }
   // Lathe needs the profile from the axis outward; reverse so the normals face out.
   const v = pts.map(([x, y]) => new T.Vector2(Math.max(0.001, x), y)).reverse();
   return new T.LatheGeometry(v, 36);
 }
 
-function buildFastener(part, mats, textures) {
+function buildFastener(part, mats) {
   const sp = part.spec || {};
   const g = new T.Group();
   const mat = mats.metal(sp.material);
   const d = sp.d || 3;
   const add = (geo, m = mat) => { const mesh = new T.Mesh(geo, m); mesh.castShadow = true; g.add(mesh); return mesh; };
+  /**
+   * A threaded length. The thread is a normal map of one pitch, and the cylinder's own UVs repeat
+   * it once per pitch of real length, so an M3 x 0.5 really shows twenty turns over 10 mm.
+   */
   const threaded = (len, y0) => {
-    const key = `${len}-${sp.pitch || 0.5}-${sp.material}`;
-    if (!textures.has(key)) {
-      const tex = stripeTexture(['#ffffff', '#9aa2ad']);
-      tex.repeat.set(1, Math.max(1, len / (sp.pitch || 0.5)));
-      textures.set(key, new T.MeshStandardMaterial({ color: mat.color, roughness: mat.roughness, metalness: mat.metalness, map: tex }));
-    }
-    const m = add(new T.CylinderGeometry(d / 2, d / 2, len, 20, 1), textures.get(key));
+    const geo = new T.CylinderGeometry(d / 2, d / 2, len, 24, 1);
+    const turns = Math.max(1, Math.round(len / (sp.pitch || 0.5)));
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * turns);
+    uv.needsUpdate = true;
+    const m = add(geo, mats.threaded(sp.material));
     m.position.y = y0 - len / 2;
     return m;
   };
   if (part.category === 'screw') {
     const { dk, k } = headDims(sp.head, d);
+    const top = sp.head === 'countersunk' ? 0 : k;
+    // The driver's outlines, and the face they are cut into: the head stops at that radius so the
+    // recess has somewhere to open. Nothing here changes the head's width or height.
+    const rec = sp.head === 'hex' ? null : driveCuts(sp.drive, dk, sp.driveSize, Math.max(0.6, top));
+    const rFace = rec ? Math.min(dk / 2 - 0.08, rec.outer + Math.max(0.12, dk * 0.03)) : 0;
     if (sp.head === 'hex') add(new T.CylinderGeometry(dk / Math.sqrt(3), dk / Math.sqrt(3), k, 6)).position.y = k / 2;
     else if (sp.head === 'countersunk') { const c = add(new T.CylinderGeometry(dk / 2, d / 2, k, 32)); c.position.y = -k / 2; }
-    else add(headLathe(sp.head, dk, k, d));
-    const top = sp.head === 'countersunk' ? 0 : k;
-    const decal = driveDecal(sp.drive, dk, sp.driveSize, mats.recess());
-    if (decal) { decal.position.y = top + 0.02; g.add(decal); }
+    else add(headLathe(sp.head, dk, k, d, rec ? rFace : 0));
+    if (rec) {
+      const yFace = sp.head === 'countersunk' ? 0 : headFaceY(sp.head, dk, k, d, rFace);
+      g.add(driveRecess(rec, rFace, yFace, mats, mat));
+    }
     const shank = sp.head === 'countersunk' ? sp.length - k : sp.length;
     threaded(shank, sp.head === 'countersunk' ? -k : 0);
   } else if (part.category === 'nut') {
@@ -214,22 +422,42 @@ function buildFastener(part, mats, textures) {
 }
 
 // ---------- Big parts ----------
+/** How far a machined edge is broken. Small enough to read as a chamfer, not as a rounded toy. */
+const EDGE = 0.55;
+/**
+ * A box. The big ones get their sharp edges broken, which is what catches the light on a real
+ * chassis or cover; the small ones (chips, blades, strips) stay plain, and do not take shadows,
+ * because a shadow map this size only stripes them. The outer size and the position never change.
+ */
 function box(w, h, d, mat, x = 0, y = 0, z = 0) {
-  const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat);
+  const thin = Math.min(w, h, d), wide = Math.max(w, h, d);
+  const big = thin >= 2.2 && wide >= 16;
+  const r = big ? Math.min(EDGE, thin / 2.6) : 0;
+  const m = new T.Mesh(r > 0.06 ? new T.RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), mat);
   m.position.set(x, y, z);
-  m.castShadow = true; m.receiveShadow = true;
+  m.castShadow = true;
+  m.receiveShadow = big;
   return m;
 }
+/**
+ * A plate with holes in it. The outline is drawn in by the bevel and the holes are let out by it,
+ * so the plate keeps the width, height and thickness it was asked for.
+ */
 function plateWithHoles(w, h, t, holes, mat) {
+  const b = Math.min(0.4, t / 3);
   const s = new T.Shape();
-  s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2); s.lineTo(w / 2, h / 2); s.lineTo(-w / 2, h / 2); s.closePath();
+  const iw = w / 2 - b, ih = h / 2 - b;
+  s.moveTo(-iw, -ih); s.lineTo(iw, -ih); s.lineTo(iw, ih); s.lineTo(-iw, ih); s.closePath();
   for (const ho of holes) {
     const p = new T.Path();
-    if (ho.r) p.absarc(ho.x, ho.y, ho.r, 0, Math.PI * 2, true);
-    else { p.moveTo(ho.x - ho.w / 2, ho.y - ho.h / 2); p.lineTo(ho.x - ho.w / 2, ho.y + ho.h / 2); p.lineTo(ho.x + ho.w / 2, ho.y + ho.h / 2); p.lineTo(ho.x + ho.w / 2, ho.y - ho.h / 2); p.closePath(); }
+    if (ho.r) p.absarc(ho.x, ho.y, ho.r + b, 0, Math.PI * 2, true);
+    else {
+      const hw = ho.w / 2 + b, hh = ho.h / 2 + b;
+      p.moveTo(ho.x - hw, ho.y - hh); p.lineTo(ho.x - hw, ho.y + hh); p.lineTo(ho.x + hw, ho.y + hh); p.lineTo(ho.x + hw, ho.y - hh); p.closePath();
+    }
     s.holes.push(p);
   }
-  const g = new T.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 32 });
+  const g = new T.ExtrudeGeometry(s, { depth: Math.max(0.05, t - 2 * b), bevelEnabled: b > 0.02, bevelThickness: b, bevelSize: b, bevelSegments: 1, curveSegments: 32 });
   g.translate(0, 0, -t / 2);
   const m = new T.Mesh(g, mat);
   m.castShadow = true; m.receiveShadow = true;
@@ -267,7 +495,9 @@ function buildChassis(o, mats) {
   for (const z of o.flanges) g.add(mark(box(W, 1.5, 12, sheet, 0, PT + rear.h - 0.75, z)));
   // earth stud with thread
   const [sx, sy, sz] = o.stud;
-  const stud = new T.Mesh(new T.CylinderGeometry(2, 2, 12, 16), new T.MeshStandardMaterial({ color: 0xc9ced6, metalness: 1, roughness: 0.3, map: (() => { const t = stripeTexture(['#ffffff', '#9aa2ad']); t.repeat.set(1, 17); return t; })() }));
+  const studGeo = new T.CylinderGeometry(2, 2, 12, 24, 1);
+  { const uv = studGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 17); uv.needsUpdate = true; }
+  const stud = new T.Mesh(studGeo, mats.threaded('steel'));
   stud.position.set(sx, sy + 6, sz); stud.castShadow = true; g.add(stud);
   // earth symbol plate
   const sym = earthSymbolTexture();
@@ -560,7 +790,8 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   key.castShadow = true;
   key.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
   Object.assign(key.shadow.camera, { left: -240, right: 240, top: 240, bottom: -240, near: 50, far: 1200 });
-  key.shadow.bias = -0.0004;
+  key.shadow.bias = -0.00015;
+  key.shadow.normalBias = 0.55; // in millimetres: keeps a screw's own shadow off its own face
   key.shadow.radius = 4;
   scene.add(key);
   const fill = new T.DirectionalLight(0xdfe8ff, 0.5); fill.position.set(-300, 180, -220); scene.add(fill);
@@ -568,7 +799,6 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
 
   const mats = makeMaterials();
-  const threadMats = new Map();
   const steps = device.instructions?.steps || [];
   const stepIndex = new Map(steps.map((s, i) => [s.id, i]));
   const root = new T.Group();
@@ -588,7 +818,7 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       const dir = new T.Vector3(...o.dir).normalize();
       const q = new T.Quaternion().setFromUnitVectors(DOWN, dir);
       for (const at of o.at) {
-        const node = buildFastener(part, mats, threadMats);
+        const node = buildFastener(part, mats);
         node.quaternion.copy(q);
         node.position.set(...at);
         tag(node);
@@ -1784,9 +2014,10 @@ export function createViewer(container, { app, device, onPick, mode = 'step', ho
       scene.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
         const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-        for (const m of ms) { m.map?.dispose(); m.dispose(); }
+        for (const m of ms) { m.map?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose(); }
         if (o.userData.ghostMat) o.userData.ghostMat.dispose();
       });
+      for (const t of mats.tex.values()) t.dispose();
       envRT.dispose();
       pmrem.dispose();
       renderer.dispose();
