@@ -130,6 +130,29 @@ function threadNormalTexture(size) {
   return t;
 }
 
+/**
+ * Surface coordinates in real length: one unit of texture space is UV_MM millimetres. A grain is
+ * then the same size on a chip and on a cover, fine enough to show only when the part is near,
+ * instead of being stretched to fit whatever face it lands on.
+ */
+const UV_MM = 16;
+/** A box, plain or rounded: three.js maps each of its six sides 0..1, so scale by that side's size. */
+function realBoxUV(geo, w, h, d) {
+  const uv = geo.attributes.uv, per = uv.count / 6;
+  const span = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; // +x, -x, +y, -y, +z, -z
+  for (let i = 0; i < uv.count; i++) {
+    const [su, sv] = span[Math.min(5, Math.floor(i / per))];
+    uv.setXY(i, (uv.getX(i) * su) / UV_MM, (uv.getY(i) * sv) / UV_MM);
+  }
+  return geo;
+}
+/** A flat shape or an extrusion: three.js maps these one unit to the millimetre already. */
+function realFlatUV(geo) {
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / UV_MM, uv.getY(i) / UV_MM);
+  return geo;
+}
+
 // ---------- Materials ----------
 function makeMaterials() {
   const cache = new Map();
@@ -146,7 +169,7 @@ function makeMaterials() {
   const mouldN = () => sharedTex('mouldN', () => mouldNormalTexture(TEX_SIZE, 26, 3.2, 7), 2, 2);
   const thread = () => sharedTex('thread', () => threadNormalTexture(TEX_SIZE), 1, 1);
   const std = (key, o) => {
-    if (!cache.has(key)) cache.set(key, new (o.transmission ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)(o));
+    if (!cache.has(key)) cache.set(key, new T.MeshStandardMaterial(o));
     return cache.get(key);
   };
   /** A metal face: its own colour and roughness, with the shared grain on top. */
@@ -178,7 +201,6 @@ function makeMaterials() {
     glass: () => std('glass', { color: 0x0f1a26, roughness: 0.12, metalness: 0.2, emissive: 0x0b2440, emissiveIntensity: 0.35 }),
     psu: () => metalFace('psu', { color: 0xaeb6bf, roughness: 0.38, metalness: 0.85 }),
     copper: () => metalFace('cu', { color: 0xd9b48a, roughness: 0.3, metalness: 1 }),
-    recess: () => std('recess', { color: 0x14171b, roughness: 0.7, metalness: 0.2 }),
     /** The inside of a drive recess: seen from within, so only its back faces are drawn. */
     cavity: () => std('cavity', { color: 0x15181c, roughness: 0.78, metalness: 0.35, side: T.BackSide }),
     /** Materials a generic model names: a key below, or a colour such as "#ff7a1a". */
@@ -195,7 +217,11 @@ function makeMaterials() {
         wood: { color: 0xc9a46b, roughness: 0.82, metalness: 0 },
         brass: { color: 0xd9b25c, roughness: 0.3, metalness: 1 },
         'acrylic-orange': { color: 0xff7a1a, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.42, depthWrite: false },
-        'acrylic-clear': { color: 0xeaf6ff, roughness: 0.06, metalness: 0, transmission: 0.94, thickness: 4, ior: 1.49, specularIntensity: 1, clearcoat: 0.2 },
+        // Clear acrylic is see-through by plain blending, both faces drawn, so the far edges of a
+        // block show through its near ones. Real refraction (transmission) is not used: on this
+        // see-through canvas three.js fills whatever lies behind the part with white, and it draws
+        // the whole scene a second time on every frame.
+        'acrylic-clear': { color: 0xdfeefa, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.3, depthWrite: false, side: T.DoubleSide, envMapIntensity: 2.5 },
         'led-green': { color: 0x2bd46b, roughness: 0.3, metalness: 0, emissive: 0x2bd46b, emissiveIntensity: 1.4 },
         'led-blue': { color: 0x5b7bff, roughness: 0.3, metalness: 0, emissive: 0x5b7bff, emissiveIntensity: 1.6 },
         laser: { color: 0x7a5cff, roughness: 0.2, metalness: 0, emissive: 0x8f6bff, emissiveIntensity: 3 },
@@ -205,7 +231,7 @@ function makeMaterials() {
       if (typeof m === 'string' && /^#[0-9a-f]{6}$/i.test(m)) return metalFace('c-' + m, { color: m, roughness: 0.5, metalness: 0.1 });
       if (m === 'pcb') return this.pcb();
       const o = N[m] || N['plastic-grey'];
-      if (o.transmission) return std('n-' + m, o);
+      if (o.transparent) return std('n-' + m, o); // acrylic is polished: no grain, no moulded face
       return (o.metalness ?? 0) >= 0.5 ? metalFace('n-' + m, o) : mouldFace('n-' + m, o);
     },
   };
@@ -248,15 +274,17 @@ function ringShape(ro, ri) {
 function extrudeY(shape, depth, bevel = 0) {
   const g = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, curveSegments: 28 });
   g.rotateX(-Math.PI / 2); // extrusion axis +z -> +y
-  return g;
+  return realFlatUV(g);
 }
 
 /**
  * The outlines a driver cuts into a head, and how deep each one goes, as a share of the head height.
  * Pozidriv is a Phillips cross plus four fine lines at 45 degrees, the same marks js/draw.js draws,
- * so the two can be told apart at a glance.
+ * so the two can be told apart at a glance. `fit` is the widest an outline may reach on this head:
+ * a wider one is drawn smaller, so the head keeps its own shape. The slot here is the closed one a
+ * hex head takes; on every other head a slot is cut right across (slottedHead).
  */
-function driveCuts(drive, dk, size, k) {
+function driveCuts(drive, dk, size, k, fit = Infinity) {
   const r = dk / 2;
   const cuts = [];
   const poly = (pts, depth) => cuts.push({ pts, depth });
@@ -287,68 +315,163 @@ function driveCuts(drive, dk, size, k) {
     poly([[-r * 0.95, -w], [r * 0.95, -w], [r * 0.95, w], [-r * 0.95, w]], k * 0.42);
   }
   if (!cuts.length) return null;
-  const outer = Math.max(...cuts.flatMap((c) => c.pts.map(([x, y]) => Math.hypot(x, y))));
+  let outer = Math.max(...cuts.flatMap((c) => c.pts.map(([x, y]) => Math.hypot(x, y))));
+  if (outer > fit) {
+    const s = fit / outer;
+    for (const c of cuts) c.pts = c.pts.map(([x, y]) => [x * s, y * s]);
+    outer = fit;
+  }
   return { cuts, outer };
 }
 
 const shapeOf = (pts) => { const s = new T.Shape(); pts.forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); s.closePath(); return s; };
 const holeOf = (pts) => { const h = new T.Path(); [...pts].reverse().forEach(([x, y], i) => h[i ? 'lineTo' : 'moveTo'](x, y)); h.closePath(); return h; };
+/** How many flats a turned head is drawn with. The face set into it uses the same corners. */
+const HEAD_SEG = 36;
+/** A flat outline with the very corners a lathe or a cylinder of `seg` sides has, so the two meet with no gap. */
+const rimShape = (rad, seg) => shapeOf(Array.from({ length: seg }, (_, i) => { const a = (i / seg) * Math.PI * 2; return [rad * Math.sin(a), -rad * Math.cos(a)]; }));
 
 /**
  * The flat face around the recess, with the driver's outlines cut out of it, and the cavity under
  * each outline. The cavity is drawn from the inside (back faces only), so looking into a head shows
  * its walls and its floor rather than a mark painted on the top.
  */
-function driveRecess(rec, rFace, yFace, mats, faceMat) {
+function driveRecess(rec, rad, y, mats, faceMat, seg = HEAD_SEG) {
   const g = new T.Group();
-  const face = new T.Shape();
-  face.absarc(0, 0, rFace, 0, Math.PI * 2, false);
+  const face = rimShape(rad, seg);
   for (const c of rec.cuts) face.holes.push(holeOf(c.pts));
-  const plate = new T.Mesh(new T.ShapeGeometry(face, 10), faceMat);
+  const plate = new T.Mesh(realFlatUV(new T.ShapeGeometry(face, 10)), faceMat);
   plate.geometry.rotateX(-Math.PI / 2);
-  plate.position.y = yFace;
+  plate.position.y = y;
   plate.castShadow = false;
   g.add(plate);
   for (const c of rec.cuts) {
     const geo = new T.ExtrudeGeometry(shapeOf(c.pts), { depth: c.depth, bevelEnabled: false, curveSegments: 10 });
-    geo.rotateX(Math.PI / 2); // extrude downward, into the head
+    geo.rotateX(-Math.PI / 2); // the same turn as the face, so an outline always sits under its own hole
     const m = new T.Mesh(geo, mats.cavity());
-    m.position.y = yFace;
+    m.position.y = y - c.depth;
     m.castShadow = false;
     g.add(m);
   }
   return g;
 }
 
-function headProfile(head, dk, k, d) {
+// A head is a profile turned round the axis: [radius, height] from the axis outward, the top at k
+// and the bearing face at 0. Its width and height are the dk and k of the data, whatever is cut
+// into it. A recess needs a flat land to open in, so the top stays flat out to `land`; from there
+// the shoulder is the head's own.
+/** How far out a head can stay flat and still look like itself, as a share of its radius. */
+const LAND_MAX = { pan: 0.72, button: 0.74, socket: 0.9, cheese: 0.85 };
+function headProfile(head, dk, k, d, land = 0) {
   const r = dk / 2;
+  const L = Math.min(land, r * (LAND_MAX[head] ?? LAND_MAX.pan));
   const pts = [];
   if (head === 'button') {
-    for (let i = 0; i <= 10; i++) { const a = (i / 10) * (Math.PI / 2); pts.push([r * Math.sin(a), k * Math.cos(a)]); }
+    if (L > 0) pts.push([0, k]);
+    const n = L > 0 ? 8 : 10; // a shorter arc needs fewer steps to look as round
+    for (let i = 0; i <= n; i++) { const a = (i / n) * (Math.PI / 2); pts.push([L + (r - L) * Math.sin(a), k * Math.cos(a)]); }
     pts.push([d / 2, 0]);
   } else if (head === 'socket') pts.push([0, k], [r * 0.9, k], [r, k * 0.9], [r, 0], [d / 2, 0]);
   else if (head === 'cheese') pts.push([0, k], [r * 0.85, k], [r, k * 0.85], [r, 0], [d / 2, 0]);
-  else pts.push([0, k], [r * 0.5, k], [r * 0.82, k * 0.88], [r * 0.97, k * 0.55], [r, k * 0.15], [r, 0], [d / 2, 0]);
+  else pts.push([0, k], [Math.max(r * 0.5, L), k], [r * 0.82, k * 0.88], [r * 0.97, k * 0.55], [r, k * 0.15], [r, 0], [d / 2, 0]);
   return pts;
 }
-/** Where the head's own surface sits at this radius, so the recess face meets it exactly. */
-function headFaceY(head, dk, k, d, rFace) {
-  const pts = headProfile(head, dk, k, d);
-  const i = pts.findIndex(([x]) => x > rFace);
-  if (i <= 0) return k;
-  const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
-  return y0 + ((y1 - y0) * (rFace - x0)) / (x1 - x0 || 1);
-}
-/** The head, optionally opened at the middle so a recess can be set into it. */
-function headLathe(head, dk, k, d, rFace = 0) {
-  let pts = headProfile(head, dk, k, d);
-  if (rFace > 0) {
-    const i = pts.findIndex(([x]) => x > rFace);
-    if (i > 0) pts = [[rFace, headFaceY(head, dk, k, d, rFace)], ...pts.slice(i)];
-  }
+/** A profile turned round the axis. */
+function turned(pts) {
   // Lathe needs the profile from the axis outward; reverse so the normals face out.
   const v = pts.map(([x, y]) => new T.Vector2(Math.max(0.001, x), y)).reverse();
-  return new T.LatheGeometry(v, 36);
+  return new T.LatheGeometry(v, HEAD_SEG);
+}
+/**
+ * A turned head with a recess: the flat top is the face the recess is cut into, and the lathe
+ * starts a hair inside the edge of that flat, so the shoulder still rounds over the way it does
+ * on a head with nothing cut into it.
+ */
+function recessedHead(pts, rec, mats, mat) {
+  const g = new T.Group();
+  const top = pts[0][1];
+  let i = 0;
+  while (i + 1 < pts.length && pts[i + 1][1] >= top - 1e-9) i++;
+  const flat = pts[i][0];
+  const rad = flat - Math.min(0.08, flat * 0.06);
+  const lathe = new T.Mesh(turned([[rad, top], ...pts.slice(i)]), mat);
+  lathe.castShadow = true;
+  g.add(lathe, driveRecess(rec, rad, top, mats, mat));
+  return g;
+}
+/** The part of a triangle where f >= 0, f being linear over it. Corners are arrays of numbers. */
+function clipTri(tri, f) {
+  const out = [];
+  for (let i = 0; i < 3; i++) {
+    const a = tri[i], b = tri[(i + 1) % 3], fa = f(a), fb = f(b);
+    if (fa >= 0) out.push(a);
+    if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push(a.map((v, k) => v + (b[k] - v) * t)); }
+  }
+  return out;
+}
+/**
+ * A head with a slot cut right across it, rim to rim, the way a slotted screw is made. The head is
+ * turned whole, then everything above the floor of the slot and inside its width is cut away, and
+ * the two walls and the floor the cutter leaves are put in. `pts` is the whole profile from the
+ * axis outward; the same point twice in a row keeps a sharp edge sharp.
+ */
+function slottedHead(pts, w, depth, mat, mats) {
+  const g = new T.Group();
+  const yFloor = pts[0][1] - depth;
+  // A ring at the floor of the slot, so the head divides there and nowhere else.
+  const prof = [];
+  let floorR = 0;
+  pts.forEach((p, i) => {
+    prof.push(p);
+    const q = pts[i + 1];
+    if (q && p[1] > yFloor && q[1] < yFloor) {
+      floorR = p[0] + ((q[0] - p[0]) * (p[1] - yFloor)) / (p[1] - q[1]);
+      prof.push([floorR, yFloor]);
+    } else if (p[1] === yFloor && !floorR) floorR = p[0];
+  });
+  const src = turned(prof);
+  if (!(floorR > w)) { const m = new T.Mesh(src, mat); m.castShadow = true; g.add(m); return g; }
+  const P = src.attributes.position, N = src.attributes.normal, U = src.attributes.uv, I = src.index;
+  const corner = (i) => [P.getX(i), P.getY(i), P.getZ(i), N.getX(i), N.getY(i), N.getZ(i), U.getX(i), U.getY(i)];
+  const EPS = 1e-6;
+  const keep = [];        // corners of the triangles that stay
+  const edge = [[], []];  // where each wall of the slot meets the head
+  for (let t = 0; t < I.count; t += 3) {
+    const tri = [corner(I.getX(t)), corner(I.getX(t + 1)), corner(I.getX(t + 2))];
+    if (tri.every((v) => v[1] <= yFloor + EPS)) { keep.push(...tri); continue; }
+    [1, -1].forEach((side, s) => {
+      const part = clipTri(tri, (v) => side * v[2] - w);
+      for (let k = 1; k + 1 < part.length; k++) keep.push(part[0], part[k], part[k + 1]);
+      for (const v of part) if (Math.abs(side * v[2] - w) < EPS) edge[s].push([v[0], v[1]]);
+    });
+  }
+  const head = new T.BufferGeometry();
+  head.setAttribute('position', new T.Float32BufferAttribute(keep.flatMap((v) => v.slice(0, 3)), 3));
+  head.setAttribute('normal', new T.Float32BufferAttribute(keep.flatMap((v) => v.slice(3, 6)), 3));
+  head.setAttribute('uv', new T.Float32BufferAttribute(keep.flatMap((v) => v.slice(6, 8)), 2));
+  const hm = new T.Mesh(head, mat);
+  hm.castShadow = true;
+  g.add(hm);
+  // The cut itself: two walls and a floor, seen from inside the slot like any other recess.
+  const pos = [], idx = [];
+  edge.forEach((pts2, s) => {
+    const side = s ? -1 : 1, base = pos.length / 3;
+    const turn = ([x, y]) => Math.atan2(Math.max(0, y - yFloor), x);
+    const round = [...pts2].sort((a, b) => turn(a) - turn(b));
+    pos.push(0, yFloor, side * w);
+    for (const [x, y] of round) pos.push(x, y, side * w);
+    for (let i = 1; i < round.length; i++) idx.push(base, base + (s ? i + 1 : i), base + (s ? i : i + 1));
+  });
+  const fl = pos.length / 3;
+  pos.push(0, yFloor, 0);
+  for (let i = 0; i < HEAD_SEG; i++) { const a = (i / HEAD_SEG) * Math.PI * 2; pos.push(floorR * Math.sin(a), yFloor, floorR * Math.cos(a)); }
+  for (let i = 0; i < HEAD_SEG; i++) idx.push(fl, fl + 1 + ((i + 1) % HEAD_SEG), fl + 1 + i);
+  const cut = new T.BufferGeometry();
+  cut.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  cut.setIndex(idx);
+  cut.computeVertexNormals();
+  g.add(new T.Mesh(cut, mats.cavity()));
+  return g;
 }
 
 function buildFastener(part, mats) {
@@ -373,20 +496,32 @@ function buildFastener(part, mats) {
   };
   if (part.category === 'screw') {
     const { dk, k } = headDims(sp.head, d);
-    const top = sp.head === 'countersunk' ? 0 : k;
-    // The driver's outlines, and the face they are cut into: the head stops at that radius so the
-    // recess has somewhere to open. Nothing here changes the head's width or height.
-    const rec = sp.head === 'hex' ? null : driveCuts(sp.drive, dk, sp.driveSize, Math.max(0.6, top));
-    const rFace = rec ? Math.min(dk / 2 - 0.08, rec.outer + Math.max(0.12, dk * 0.03)) : 0;
-    if (sp.head === 'hex') add(new T.CylinderGeometry(dk / Math.sqrt(3), dk / Math.sqrt(3), k, 6)).position.y = k / 2;
-    else if (sp.head === 'countersunk') { const c = add(new T.CylinderGeometry(dk / 2, d / 2, k, 32)); c.position.y = -k / 2; }
-    else add(headLathe(sp.head, dk, k, d, rec ? rFace : 0));
-    if (rec) {
-      const yFace = sp.head === 'countersunk' ? 0 : headFaceY(sp.head, dk, k, d, rFace);
-      g.add(driveRecess(rec, rFace, yFace, mats, mat));
+    const r = dk / 2;
+    const sunk = sp.head === 'countersunk', hexHead = sp.head === 'hex';
+    // Nothing below changes the head's width or height: a recess is cut into the head the data
+    // describes, and the land left around it is taken from the flat the head already has.
+    if (sp.drive === 'slotted' && !hexHead) {
+      g.add(slottedHead(sunk ? [[0, 0], [r, 0], [r, 0], [d / 2, -k]] : headProfile(sp.head, dk, k, d), r * 0.1, k * 0.42, mat, mats));
+    } else {
+      const edge = Math.max(0.12, dk * 0.03);
+      const landMax = sunk || hexHead ? r : r * (LAND_MAX[sp.head] ?? LAND_MAX.pan);
+      const rec = driveCuts(sp.drive, dk, sp.driveSize, k, landMax - edge);
+      if (hexHead) {
+        const R = dk / Math.sqrt(3);
+        add(new T.CylinderGeometry(R, R, k, 6, 1, !!rec)).position.y = k / 2;
+        if (rec) {
+          g.add(driveRecess(rec, R, k, mats, mat, 6));
+          const under = add(new T.ShapeGeometry(rimShape(R, 6)));
+          under.geometry.rotateX(Math.PI / 2);
+        }
+      } else if (sunk) {
+        add(new T.CylinderGeometry(r, d / 2, k, rec ? HEAD_SEG : 32, 1, !!rec)).position.y = -k / 2;
+        if (rec) g.add(driveRecess(rec, r, 0, mats, mat));
+      } else if (rec) g.add(recessedHead(headProfile(sp.head, dk, k, d, rec.outer + edge), rec, mats, mat));
+      else add(turned(headProfile(sp.head, dk, k, d)));
     }
-    const shank = sp.head === 'countersunk' ? sp.length - k : sp.length;
-    threaded(shank, sp.head === 'countersunk' ? -k : 0);
+    const shank = sunk ? sp.length - k : sp.length;
+    threaded(shank, sunk ? -k : 0);
   } else if (part.category === 'nut') {
     const { af, m } = nutDims(d, sp.variant);
     const s = sp.af || af, h = sp.m || m;
@@ -433,7 +568,7 @@ function box(w, h, d, mat, x = 0, y = 0, z = 0) {
   const thin = Math.min(w, h, d), wide = Math.max(w, h, d);
   const big = thin >= 2.2 && wide >= 16;
   const r = big ? Math.min(EDGE, thin / 2.6) : 0;
-  const m = new T.Mesh(r > 0.06 ? new T.RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), mat);
+  const m = new T.Mesh(realBoxUV(r > 0.06 ? new T.RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), w, h, d), mat);
   m.position.set(x, y, z);
   m.castShadow = true;
   m.receiveShadow = big;
@@ -458,8 +593,10 @@ function plateWithHoles(w, h, t, holes, mat) {
     s.holes.push(p);
   }
   const g = new T.ExtrudeGeometry(s, { depth: Math.max(0.05, t - 2 * b), bevelEnabled: b > 0.02, bevelThickness: b, bevelSize: b, bevelSegments: 1, curveSegments: 32 });
-  g.translate(0, 0, -t / 2);
-  const m = new T.Mesh(g, mat);
+  // The bevel adds to both faces, so centre what was actually made rather than what was asked for.
+  g.computeBoundingBox();
+  g.translate(0, 0, -(g.boundingBox.min.z + g.boundingBox.max.z) / 2);
+  const m = new T.Mesh(realFlatUV(g), mat);
   m.castShadow = true; m.receiveShadow = true;
   return m;
 }
@@ -689,7 +826,7 @@ function buildModel(o, mats) {
   };
   for (const sh of o.shapes || []) {
     const mat = mats.named(sh.m);
-    if (sh.t === 'box') put(new T.Mesh(new T.BoxGeometry(...sh.s), mat), sh);
+    if (sh.t === 'box') put(new T.Mesh(realBoxUV(new T.BoxGeometry(...sh.s), ...sh.s), mat), sh);
     else if (sh.t === 'cyl') {
       const d2 = sh.d2 ?? sh.d;
       put(new T.Mesh(new T.CylinderGeometry(d2 / 2, sh.d / 2, sh.h, sh.seg || 28), mat), sh);
@@ -700,7 +837,7 @@ function buildModel(o, mats) {
       if (!geoCache.has(key)) {
         const geo = new T.ExtrudeGeometry(profileShape(cells), { depth: sh.len, bevelEnabled: false, curveSegments: 10 });
         geo.translate(0, 0, -sh.len / 2);
-        geoCache.set(key, geo);
+        geoCache.set(key, realFlatUV(geo));
       }
       const mesh = new T.Mesh(geoCache.get(key), mat);
       // The extrusion runs along z; turn it to the axis the data asks for. "up" says where the 40 mm side points.
@@ -712,7 +849,8 @@ function buildModel(o, mats) {
       // A straight bar from a to b with a w × h cross-section (a belt, a rod).
       const a = new T.Vector3(...sh.a), b = new T.Vector3(...sh.b);
       const len = a.distanceTo(b);
-      const mesh = new T.Mesh(new T.BoxGeometry(sh.w || 6, sh.h || 1.6, len), mat);
+      const bw = sh.w || 6, bh = sh.h || 1.6;
+      const mesh = new T.Mesh(realBoxUV(new T.BoxGeometry(bw, bh, len), bw, bh, len), mat);
       mesh.position.copy(a).add(b).multiplyScalar(0.5);
       mesh.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), b.clone().sub(a).normalize());
       mesh.castShadow = true; mesh.receiveShadow = true;
