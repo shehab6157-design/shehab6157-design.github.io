@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Core Defense: a small Linux network that defends itself</title>
+<meta name="description" content="A small agent on each Linux machine watches logs, traffic and AI agents. When two sensors agree on an attacker, it cuts it off with a real firewall rule. 456 tests.">
+<meta name="author" content="Shehab Shibli">
+<meta name="theme-color" content="#0D0905">
+<link rel="canonical" href="https://shehab6157-design.github.io/core-defense/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Shehab Shibli">
+<meta property="og:title" content="Core Defense: a small Linux network that defends itself">
+<meta property="og:description" content="A small agent on each Linux machine watches logs, traffic and AI agents. When two sensors agree on an attacker, it cuts it off with a real firewall rule. 456 tests.">
+<meta property="og:url" content="https://shehab6157-design.github.io/core-defense/">
+<meta property="og:image" content="https://shehab6157-design.github.io/og/core-defense.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Core Defense: a machine in the middle of a honeycomb, watched by four sensors.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230D0905'/%3E%3Cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' fill='none' stroke='%23E3B04B' stroke-width='3.4' stroke-linejoin='round'/%3E%3Cpath d='M32 20.5 43 26.8v12.4L32 45.5 21 39.2V26.8z' fill='%23FF6FAE'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..700&family=Instrument+Sans:wght@400..700&family=IBM+Plex+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/project.css">
+<style>:root{--c:#FF6FAE}
+.hero-net{min-height:min(100svh,880px);background:radial-gradient(60% 70% at 78% 46%,rgb(74 30 48 / .5),rgb(13 9 5 / 0) 70%),radial-gradient(50% 60% at 70% 96%,rgb(196 145 58 / .16),rgb(13 9 5 / 0) 70%)}
+.hero-net .wrap{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,6fr);gap:clamp(28px,5vw,84px);align-items:center}
+.comb{--w:31.5%;position:relative;width:min(100%,540px);margin-inline:auto;aspect-ratio:1/.9}
+.hex{--r:#5E4522;--f:#1C130B;position:absolute;width:var(--w);aspect-ratio:1/1.1547;left:50%;top:50%;margin:0;padding:0;border:0;background:linear-gradient(160deg,color-mix(in srgb,var(--r) 70%,#FFE9B8),var(--r) 40%,color-mix(in srgb,var(--r) 55%,#000));clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);transform:translate(-50%,-50%) translate(var(--x,0),var(--y,0));color:var(--wax);font:600 clamp(14px,1.25vw,17px)/1.25 var(--f-body);text-align:center}
+.hex::before{content:"";position:absolute;inset:4px;clip-path:inherit;background:radial-gradient(90% 80% at 50% 22%,color-mix(in srgb,var(--f) 84%,#FFE2B0),var(--f) 72%);transition:background var(--d-ui) ease-out}
+.hex span{position:absolute;inset:0;display:grid;place-content:center;padding:0 12%}
+.hex small{display:block;margin-top:3px;color:var(--wax-2);font-weight:400;font-size:.86em}
+.tl{--x:-52%;--y:-78%}.tr{--x:52%;--y:-78%}.bl{--x:-52%;--y:78%}.br{--x:52%;--y:78%}.l{--x:-104%}.r{--x:104%}
+.empty{--f:#120C07;--r:#3A2A16}
+button.hex{--r:#8A6A30;cursor:pointer}
+button.hex:hover{--r:#E3B04B}
+button.hex:focus-visible{outline:0;--r:#FFF1CF}
+button.hex:focus-visible::before{inset:7px}
+button.hex[aria-pressed="true"]{--r:#FF6FAE;--f:#7A2148}
+.mid{--r:#8EB0D6;--f:#17222E}
+.comb[data-state="soft"] .mid{--r:#FFB43F;--f:#3D2710}
+.comb[data-state="cut"] .mid{--r:#FFF1CF;--f:#C4913A;color:#1B1106}
+.comb[data-state="cut"] .mid small{color:#2B1B08}
+.act{display:grid;gap:4px;max-width:30em;min-height:6.4em;margin:26px auto 0;text-align:center}
+.act strong{font:500 clamp(23px,2vw,29px)/1.15 var(--f-display)}
+@media (max-width:900px),(max-aspect-ratio:4/5){
+  .hero-net{align-items:start;min-height:0;padding-block:104px 52px}
+  .hero-net .wrap{grid-template-columns:minmax(0,1fr)}
+  .comb{width:min(100%,430px)}
+  .hex{font-size:clamp(13px,3.5vw,17px)}
+}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://shehab6157-design.github.io/core-defense/", "url": "https://shehab6157-design.github.io/core-defense/", "name": "Core Defense: a small Linux network that defends itself", "description": "A small agent on each Linux machine watches logs, traffic and AI agents. When two sensors agree on an attacker, it cuts it off with a real firewall rule. 456 tests.", "isPartOf": {"@id": "https://shehab6157-design.github.io/#website"}, "about": {"@id": "https://shehab6157-design.github.io/core-defense/#project"}, "author": {"@id": "https://shehab6157-design.github.io/#shehab"}}, {"@type": "SoftwareSourceCode", "@id": "https://shehab6157-design.github.io/core-defense/#project", "name": "Core Defense", "description": "A small agent on each Linux machine watches logs, traffic and AI agents. When two sensors agree on an attacker, it cuts it off with a real firewall rule. 456 tests.", "url": "https://shehab6157-design.github.io/core-defense/", "image": "https://shehab6157-design.github.io/og/core-defense.jpg", "author": {"@id": "https://shehab6157-design.github.io/#shehab"}, "inLanguage": "en", "dateModified": "2027-01-02", "codeRepository": "https://github.com/shehab6157-design/core-defense", "programmingLanguage": "Python", "keywords": "intrusion detection, incident response, Linux security, nftables, prompt injection, blue team"}, {"@type": "Person", "@id": "https://shehab6157-design.github.io/#shehab", "name": "Shehab Shibli", "url": "https://shehab6157-design.github.io/"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Shehab Shibli", "item": "https://shehab6157-design.github.io/"}, {"@type": "ListItem", "position": 2, "name": "Core Defense", "item": "https://shehab6157-design.github.io/core-defense/"}]}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5 55.4 18.5v27L32 59 8.6 45.5v-27z" fill="none" stroke="#E3B04B" stroke-width="3.6" stroke-linejoin="round"/><path d="M32 20 43 26.3v12.6L32 45.2 21 38.9V26.3z" fill="var(--c)"/></svg>Shehab Shibli</a>
+  <a class="opt" href="#how">How it works</a><a class="opt" href="#results">Results</a><a class="opt" href="#limits">Limits</a><a href="https://github.com/shehab6157-design/core-defense">Code</a>
+</div></header>
+<main id="main">
+<div class="hero hero-net">
+  <div class="wrap">
+    <div class="say">
+      <h1>Core Defense</h1>
+      <p class="lead">A small Linux network that defends itself. A small agent on every machine watches logs, network traffic and AI agents. When two independent sensors agree on an attacker, it cuts the machine off with a real firewall rule. One sensor alone is never enough.</p>
+      <div class="links"><a class="btn gold" href="#how">How it works</a><a class="btn" href="https://github.com/shehab6157-design/core-defense">See the code</a></div>
+    </div>
+    <div class="net" role="group" aria-label="Try it: choose which sensors report an attack on web-01">
+      <div class="comb" id="comb">
+        <span class="hex empty l" aria-hidden="true"></span><span class="hex empty r" aria-hidden="true"></span>
+        <button class="hex tl" type="button" aria-pressed="false" data-s="logs"><span>Host logs</span></button>
+        <button class="hex tr" type="button" aria-pressed="false" data-s="net"><span>Network</span></button>
+        <button class="hex bl" type="button" aria-pressed="false" data-s="agent"><span>AI agents</span></button>
+        <button class="hex br" type="button" aria-pressed="false" data-s="beat"><span>Heartbeat</span></button>
+        <div class="hex mid"><span>web-01<small id="midS">running</small></span></div>
+      </div>
+      <div class="act" role="status" aria-live="polite"><strong id="actT">Press a sensor to report an attack</strong><span id="actS">Four sensors watch this machine. See what happens when one speaks up, and when two agree.</span></div>
+    </div>
+  </div>
+</div>
+
+<section id="how" aria-labelledby="howT"><div class="wrap split">
+  <div><h2 id="howT">How it decides</h2>
+  <p class="intro">A single alarm is often wrong, and a system that acts on every alarm can be turned against its owner. So Core Defense is built around one rule: cutting a machine off needs two different kinds of evidence.</p></div>
+  <ol class="steps">
+    <li><h3>Untrusted text becomes plain facts</h3><p>Log lines can hold text written by an attacker. They are turned into strict facts, such as “five failed logins from this address”, before anything reads them. Text can never become an order.</p></li>
+    <li><h3>Every message is signed</h3><p>Each part has its own certificate. Forged, changed or repeated messages are refused, and kept as evidence.</p></li>
+    <li><h3>The evidence is counted by sensor</h3><p>Two alarms from the same sensor still count as one. Two alarms from different sensors count as two.</p></li>
+    <li><h3>Every machine checks the order again</h3><p>Before acting, the agent on the machine makes its own decision from its own evidence. A stolen key is not enough to give harmful orders.</p></li>
+    <li><h3>Every action ends by itself</h3><p>A block lasts ten minutes unless it is renewed. My own management connection always stays open, and a circuit breaker stops mass actions.</p></li>
+    <li><h3>Everything is written down</h3><p>Each decision goes into a chained record. Changing one old entry breaks the chain at that entry.</p></li>
+  </ol>
+</div></section>
+
+<section id="results" aria-labelledby="resT"><div class="wrap">
+  <h2 id="resT">I attacked it myself</h2>
+  <p class="intro">All of this ran in my own lab, on virtual machines I own.</p>
+  <ul class="ledger">
+    <li><b>0 of 60</b><p>prompt injection attempts hidden in log lines led to a harmful action.</p></li>
+    <li><b>0 of 20</b><p>harmful orders, signed with a stolen key, were carried out. All 20 refusals were recorded.</p></li>
+    <li><b>3, then stop</b><p>An attack asked to cut off 20 machines at once. Three went through, the circuit breaker tripped, and the other 17 were held.</p></li>
+    <li><b>4 <small>seconds</small></b><p>after I killed one agent, the two others raised the alarm, with no central server.</p></li>
+    <li><b>303 to 5</b><p>alerts on a simulated noisy day. The real attack was one of the five.</p></li>
+    <li><b>456 <small>tests</small></b><p>run automatically, and all of them pass.</p></li>
+  </ul>
+  <p class="note">In a live SSH password attack from another virtual machine, the attacker was cut off with a real firewall rule once two sensors agreed, while my own SSH connection stayed up.</p>
+</div></section>
+
+<section id="more-parts" aria-labelledby="partT"><div class="wrap split">
+  <h2 id="partT">What else it can do</h2>
+  <ul class="plain">
+    <li><strong>It notices damage, not only known attacks.</strong> A web server that opens a shell, or hundreds of files changing at once, counts as evidence without any signature.</li>
+    <li><strong>It sets decoys.</strong> Fake targets that no real user ever touches. When someone touches one, it is almost certainly an attacker.</li>
+    <li><strong>It gets more alert during an attack,</strong> then calms down again. This never weakens the two-sensor rule.</li>
+    <li><strong>It learns only from corrections I have signed.</strong> Every new version must still catch every known attack, and old versions can be brought back.</li>
+    <li><strong>It uses my other projects as sensors.</strong> <a href="/apis-lateral-movement-detector/">APIS</a> watches the network and the <a href="/mcp-security-proxy/">MCP Security Proxy</a> watches AI agents.</li>
+  </ul>
+</div></section>
+
+<section id="limits" aria-labelledby="limT"><div class="wrap split">
+  <h2 id="limT">What it cannot do yet</h2>
+  <ul class="plain">
+    <li>It is a lab project, not a product. The live demo used two virtual machines.</li>
+    <li>The firewall part covers IPv4 only.</li>
+    <li>Messages between machines are signed but not encrypted yet.</li>
+    <li>The sensors for processes and files still need real system monitors behind them.</li>
+    <li>The noisy day was simulated. A test on real data is still to do.</li>
+  </ul>
+</div></section>
+
+<section id="run" aria-labelledby="runT"><div class="wrap">
+  <h2 id="runT">Run the tests</h2>
+  <p class="intro">On any Linux machine with Python 3.12. Installing it on a lab machine of your own is explained in the code’s read-me file. Use it only on machines you own.</p>
+<pre tabindex="0"><code>git clone https://github.com/shehab6157-design/core-defense
+cd core-defense
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m pytest -q</code></pre>
+</div></section>
+
+<section id="questions" aria-labelledby="qT"><div class="wrap">
+  <h2 id="qT">Questions</h2>
+  <div class="qa">
+    <div><h3>Is there a central server?</h3><p>No. The agents send each other signed heartbeats and each one decides for its own machine, so losing one raises an alarm instead of blinding the rest.</p></div>
+    <div><h3>Can it lock me out of my own server?</h3><p>The management address you set is always let through the firewall, and every block lives in a kernel timer that ends even if the service dies.</p></div>
+    <div><h3>Does it attack back?</h3><p>Never. It only acts on machines inside the network it protects.</p></div>
+    <div><h3>What happens if one sensor is wrong?</h3><p>It leads to a softer step, like watching the machine or limiting access for a while. Cutting it off needs a second, different sensor.</p></div>
+  </div>
+</div></section>
+<section aria-labelledby="moreT"><div class="wrap">
+  <h2 id="moreT">My other projects</h2>
+  <ul class="more"><li><a href="/apis-lateral-movement-detector/">APIS</a><span>Finds attackers moving inside a network, tested on real data.</span></li><li><a href="/rightpart-work-instructions/">RightPart</a><span>Work instructions for assembly lines that check themselves.</span></li><li><a href="/mcp-security-proxy/">MCP Security Proxy</a><span>Watches what AI agents do with their tools.</span></li><li><a href="/on-road-animal-detection-system/">On-Road Animal Detection</a><span>An in-car unit that warns drivers about animals.</span></li><li><a href="/bio-inspired-solar-screen/">Bio-Inspired Solar Screen</a><span>Which ideas from nature save a screen’s energy.</span></li><li><a href="/sos-sustainable-orbit-sweeper/">S.O.S: Sustainable Orbit Sweeper</a><span>A satellite concept that cleans up space debris.</span></li><li><a href="/scam-checking-messenger/">Scam-Checking Messenger</a><span>A chat prototype that checks messages before you read them.</span></li><li><a href="/personal-ai-assistant/">Personal AI Assistant</a><span>A private chat assistant that remembers.</span></li></ul>
+</div></section>
+</main>
+<footer><div class="wrap">
+  <p>Made by <a href="/">Shehab Shibli</a>, Network Engineering and Computer Security graduate.</p>
+  <a href="/#contact">Contact me</a>
+  <a href="https://www.linkedin.com/in/shehab-shibli">LinkedIn</a>
+  <a href="https://github.com/shehab6157-design/core-defense">Code on GitHub</a>
+</div></footer>
+<script>(function(){
+  // One sensor alone leads to a soft step, two different sensors isolate. Same rule and times as the Python code.
+  var on={}, comb=document.getElementById('comb'), T=document.getElementById('actT'), S=document.getElementById('actS'), M=document.getElementById('midS');
+  var name={logs:'the host logs',net:'the network sensor',agent:'the AI agent sensor',beat:'the heartbeat'};
+  var alone={
+    logs:['Limit access for 15 minutes','Someone logged in after a burst of wrong passwords. Only the host logs saw it, so the machine is limited, not cut off.'],
+    net:['Place a decoy nearby for 30 minutes','The network sensor sees odd connections. One sensor is not enough to cut the machine off, so a trap is set.'],
+    agent:['Limit access for 15 minutes','An AI agent on this machine is acting strangely. Only one sensor saw it, so the machine is limited, not cut off.'],
+    beat:['Watch closely for one hour','The agent on this machine went silent. That could be an attack or just a restart, so it is watched.']
+  };
+  function show(){
+    var k=Object.keys(on).filter(function(x){return on[x]});
+    if(!k.length){comb.dataset.state='';T.textContent='Press a sensor to report an attack';S.textContent='Four sensors watch this machine. See what happens when one speaks up, and when two agree.';M.textContent='running';return}
+    if(k.length===1){comb.dataset.state='soft';T.textContent=alone[k[0]][0];S.textContent=alone[k[0]][1];M.textContent=k[0]==='beat'||k[0]==='net'?'watched':'limited';return}
+    var n=k.map(function(x){return name[x]}), last=n.pop(), list=n.join(', ')+' and '+last;
+    comb.dataset.state='cut';T.textContent='Cut off for 10 minutes';S.textContent=list.charAt(0).toUpperCase()+list.slice(1)+' agree. A firewall rule isolates web-01. Only the owner’s own connection still works, and the block ends by itself.';M.textContent='isolated';
+  }
+  comb.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var s=b.dataset.s;on[s]=!on[s];b.setAttribute('aria-pressed',on[s]);show()});
+})();</script>
+</body>
+</html>

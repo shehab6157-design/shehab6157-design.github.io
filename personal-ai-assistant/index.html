@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Personal AI Assistant: a private chat that remembers</title>
+<meta name="description" content="A self-hosted AI chat with long-term memory. It saves facts about you in your own database and uses them in every answer. Claude API, FastAPI, SQLite, free code.">
+<meta name="author" content="Shehab Shibli">
+<meta name="theme-color" content="#0D0905">
+<link rel="canonical" href="https://shehab6157-design.github.io/personal-ai-assistant/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Shehab Shibli">
+<meta property="og:title" content="Personal AI Assistant: a private chat that remembers">
+<meta property="og:description" content="A self-hosted AI chat with long-term memory. It saves facts about you in your own database and uses them in every answer. Claude API, FastAPI, SQLite, free code.">
+<meta property="og:url" content="https://shehab6157-design.github.io/personal-ai-assistant/">
+<meta property="og:image" content="https://shehab6157-design.github.io/og/personal-ai-assistant.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Personal AI Assistant: a laptop, a store of saved facts and the message built from them.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230D0905'/%3E%3Cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' fill='none' stroke='%23E3B04B' stroke-width='3.4' stroke-linejoin='round'/%3E%3Cpath d='M32 20.5 43 26.8v12.4L32 45.5 21 39.2V26.8z' fill='%23B6E36A'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" as="image" href="/world-relay-1.webp" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preload" as="image" href="/world-relay-1-p.webp" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..700&family=Instrument+Sans:wght@400..700&family=IBM+Plex+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/project.css">
+<style>:root{--c:#B6E36A}
+.lead{max-width:28em}
+.brief{max-height:430px;overflow:auto;padding:20px 22px;border-radius:14px;corner-shape:bevel;border:1px solid var(--rim);background:#0F0A06;font-size:16px;line-height:1.55}
+.brief p + p,.brief ul + p{margin-top:13px}
+.brief ul{display:grid;gap:5px;margin:8px 0 0;padding:0;list-style:none}
+.brief li{padding-left:14px;border-left:2px solid var(--c);color:var(--wax)}
+.brief .hist{padding:11px 14px;border:1px dashed var(--rim-2);border-radius:9px;color:var(--wax-3)}
+.brief .you{padding:11px 14px;border-radius:9px;background:color-mix(in srgb,var(--c) 17%,transparent);color:var(--wax);overflow-wrap:anywhere}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://shehab6157-design.github.io/personal-ai-assistant/", "url": "https://shehab6157-design.github.io/personal-ai-assistant/", "name": "Personal AI Assistant: a private chat that remembers", "description": "A self-hosted AI chat with long-term memory. It saves facts about you in your own database and uses them in every answer. Claude API, FastAPI, SQLite, free code.", "isPartOf": {"@id": "https://shehab6157-design.github.io/#website"}, "about": {"@id": "https://shehab6157-design.github.io/personal-ai-assistant/#project"}, "author": {"@id": "https://shehab6157-design.github.io/#shehab"}}, {"@type": "SoftwareSourceCode", "@id": "https://shehab6157-design.github.io/personal-ai-assistant/#project", "name": "Personal AI Assistant", "description": "A self-hosted AI chat with long-term memory. It saves facts about you in your own database and uses them in every answer. Claude API, FastAPI, SQLite, free code.", "url": "https://shehab6157-design.github.io/personal-ai-assistant/", "image": "https://shehab6157-design.github.io/og/personal-ai-assistant.jpg", "author": {"@id": "https://shehab6157-design.github.io/#shehab"}, "inLanguage": "en", "dateModified": "2027-01-02", "codeRepository": "https://github.com/shehab6157-design/personal-assistant", "programmingLanguage": "Python", "license": "https://opensource.org/license/mit", "keywords": "AI assistant, long-term memory, Claude API, FastAPI, SQLite, self-hosted"}, {"@type": "Person", "@id": "https://shehab6157-design.github.io/#shehab", "name": "Shehab Shibli", "url": "https://shehab6157-design.github.io/"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Shehab Shibli", "item": "https://shehab6157-design.github.io/"}, {"@type": "ListItem", "position": 2, "name": "Personal AI Assistant", "item": "https://shehab6157-design.github.io/personal-ai-assistant/"}]}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5 55.4 18.5v27L32 59 8.6 45.5v-27z" fill="none" stroke="#E3B04B" stroke-width="3.6" stroke-linejoin="round"/><path d="M32 20 43 26.3v12.6L32 45.2 21 38.9V26.3z" fill="var(--c)"/></svg>Shehab Shibli</a>
+  <a class="opt" href="#try">Try it</a><a class="opt" href="#how">How it works</a><a class="opt" href="#run">Run it</a><a href="https://github.com/shehab6157-design/personal-assistant">Code</a>
+</div></header>
+<main id="main">
+<div class="hero" style="--shift:15%">
+  <picture class="pic">
+    <source media="(max-aspect-ratio: 4/5)" srcset="/world-relay-1-p.webp" width="900" height="1400">
+    <img src="/world-relay-1.webp" width="1600" height="1000" alt="Illustration: a laptop with a chat, a glass store of saved facts, the message that is built from them, and a globe for the Claude API." fetchpriority="high">
+  </picture>
+  <div class="wrap"><div class="words">
+    <h1>Personal AI Assistant</h1>
+    <p class="lead">A private chat assistant that remembers. It keeps facts about you in its own small database, on your own computer or server, and brings them into every new message.</p>
+    <div class="links"><a class="btn gold" href="#try">See how it remembers</a><a class="btn" href="https://github.com/shehab6157-design/personal-assistant">See the code</a></div>
+  </div></div>
+</div>
+<section id="try" aria-labelledby="tryT"><div class="wrap">
+  <h2 id="tryT">What the model gets to read</h2>
+  <p class="intro">The model itself never learns or changes. Instead, the assistant builds a fresh briefing for every message. Switch facts on and off, add one of your own, and watch the briefing change. This is a demonstration, so nothing you type leaves this page.</p>
+  <div class="demo">
+    <div>
+      <p class="lab" id="factsL">Saved facts</p>
+      <div class="picks" id="facts" role="group" aria-labelledby="factsL"></div>
+      <form id="add" style="display:flex;gap:10px;margin:16px 0 26px">
+        <label class="sr" for="fact">Add a fact</label><input type="text" id="fact" maxlength="80" placeholder="User is learning Spanish">
+        <button class="btn" type="submit">Save</button>
+      </form>
+      <label class="lab" for="msg">Your message</label>
+      <input type="text" id="msg" maxlength="140" value="What should I cook tonight?">
+    </div>
+    <div class="out">
+      <p class="lab" id="briefL">The briefing for this message</p>
+      <div class="brief" role="region" aria-labelledby="briefL" tabindex="0">
+        <p>You are a personal AI assistant, built specifically for one user. Be direct, helpful, and concise.</p>
+        <p id="know"></p><ul id="list"></ul>
+        <p>If the user shares a new fact worth remembering, call the <code>save_memory</code> tool.</p>
+        <p class="hist">The last 20 messages of the chat</p>
+        <p class="you" id="you"></p>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="how" aria-labelledby="howT"><div class="wrap split">
+  <div><h2 id="howT">How it works</h2>
+  <p class="intro">An assistant can feel personal without training a model, which needs huge computers. It only has to be told the right things at the right time.</p></div>
+  <ol class="steps">
+    <li><h3>You write a message</h3><p>The page is one HTML file. It sends your message to a small server written in Python with FastAPI.</p></li>
+    <li><h3>The server builds the briefing</h3><p>It takes your own instructions, every saved fact and the last 20 messages from a SQLite database.</p></li>
+    <li><h3>Claude answers</h3><p>The briefing goes to the Claude API with your message, and the answer comes back to the page.</p></li>
+    <li><h3>Claude decides what to keep</h3><p>If you said something worth remembering, such as a goal or a preference, Claude calls a tool that saves it as a new fact.</p></li>
+  </ol>
+</div></section>
+
+<section id="limits" aria-labelledby="limT"><div class="wrap split">
+  <h2 id="limT">Good to know first</h2>
+  <ul class="plain">
+    <li><strong>There is no login yet.</strong> Anyone who knows the address could use it and run up your bill, so add a password before you put it online.</li>
+    <li><strong>Your facts live in your own database,</strong> but each message, with the facts and the recent chat, is sent to Anthropic’s API to get an answer.</li>
+    <li><strong>You pay for what you use.</strong> The API needs a key and some credit. For one person’s daily use, expect a few dollars a month.</li>
+    <li><strong>Every saved fact is sent every time.</strong> That works for a few dozen facts, not for thousands.</li>
+  </ul>
+</div></section>
+
+<section id="run" aria-labelledby="runT"><div class="wrap">
+  <h2 id="runT">Run it on your computer</h2>
+  <p class="intro">You need Python and a Claude API key. Put the key in the <code>.env</code> file, start the server, then open <code>frontend/index.html</code> in your browser.</p>
+<pre tabindex="0"><code>git clone https://github.com/shehab6157-design/personal-assistant
+cd personal-assistant/backend
+pip install -r requirements.txt
+cp .env.example .env                  <span class="k"># then add your key</span>
+uvicorn main:app --reload --port 8000</code></pre>
+</div></section>
+
+<section id="questions" aria-labelledby="qT"><div class="wrap">
+  <h2 id="qT">Questions</h2>
+  <div class="qa">
+    <div><h3>Does it train a model on my chats?</h3><p>No. It saves short facts and sends them along with each message. That is what makes it feel personal.</p></div>
+    <div><h3>Can I change how it talks?</h3><p>Yes. The app has a place for your own instructions, no code needed.</p></div>
+    <div><h3>Can I use another model?</h3><p>Another Claude model, yes. It is one line in the server’s code.</p></div>
+    <div><h3>Can I put it online?</h3><p>Yes, the code’s read-me file shows how. Add a password first.</p></div>
+  </div>
+</div></section>
+<section aria-labelledby="moreT"><div class="wrap">
+  <h2 id="moreT">My other projects</h2>
+  <ul class="more"><li><a href="/apis-lateral-movement-detector/">APIS</a><span>Finds attackers moving inside a network, tested on real data.</span></li><li><a href="/rightpart-work-instructions/">RightPart</a><span>Work instructions for assembly lines that check themselves.</span></li><li><a href="/core-defense/">Core Defense</a><span>A small Linux network that defends itself.</span></li><li><a href="/mcp-security-proxy/">MCP Security Proxy</a><span>Watches what AI agents do with their tools.</span></li><li><a href="/on-road-animal-detection-system/">On-Road Animal Detection</a><span>An in-car unit that warns drivers about animals.</span></li><li><a href="/bio-inspired-solar-screen/">Bio-Inspired Solar Screen</a><span>Which ideas from nature save a screen’s energy.</span></li><li><a href="/sos-sustainable-orbit-sweeper/">S.O.S: Sustainable Orbit Sweeper</a><span>A satellite concept that cleans up space debris.</span></li><li><a href="/scam-checking-messenger/">Scam-Checking Messenger</a><span>A chat prototype that checks messages before you read them.</span></li></ul>
+</div></section>
+</main>
+<footer><div class="wrap">
+  <p>Made by <a href="/">Shehab Shibli</a>, Network Engineering and Computer Security graduate.</p>
+  <a href="/#contact">Contact me</a>
+  <a href="https://www.linkedin.com/in/shehab-shibli">LinkedIn</a>
+  <a href="https://github.com/shehab6157-design/personal-assistant">Code on GitHub</a>
+</div></footer>
+<script>(function(){
+  // The briefing follows build_system_prompt() in backend/main.py, shortened a little
+  var facts=[['User does not eat meat',true],['User prefers short answers',true],['User works evening shifts',false]];
+  var box=document.getElementById('facts'),list=document.getElementById('list'),know=document.getElementById('know'),msg=document.getElementById('msg'),you=document.getElementById('you');
+  function show(){
+    box.textContent='';list.textContent='';
+    facts.forEach(function(f){
+      var b=document.createElement('button');b.type='button';b.className='pick';b.setAttribute('aria-pressed',f[1]);b.textContent=f[0];
+      b.addEventListener('click',function(){var i=facts.indexOf(f);f[1]=!f[1];show();box.children[i].focus()});box.appendChild(b);
+      if(f[1]){var li=document.createElement('li');li.textContent=f[0];list.appendChild(li)}
+    });
+    know.textContent=list.children.length?'Here is what you currently know about the user from past conversations:':'';
+    know.hidden=!list.children.length; you.textContent=msg.value||'(your message)';
+  }
+  msg.addEventListener('input',show);
+  document.getElementById('add').addEventListener('submit',function(e){e.preventDefault();var i=document.getElementById('fact'),t=i.value.trim();if(!t)return;facts.push([t,true]);i.value='';show()});
+  show();
+})();</script>
+</body>
+</html>

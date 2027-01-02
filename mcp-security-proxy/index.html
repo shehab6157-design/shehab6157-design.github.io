@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MCP Security Proxy: behavior monitoring for AI agents</title>
+<meta name="description" content="Sits between an AI agent and its tools, logs every call, learns what is normal and flags what does not fit. Free Python project by Shehab Shibli, with a live demo.">
+<meta name="author" content="Shehab Shibli">
+<meta name="theme-color" content="#0D0905">
+<link rel="canonical" href="https://shehab6157-design.github.io/mcp-security-proxy/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Shehab Shibli">
+<meta property="og:title" content="MCP Security Proxy: behavior monitoring for AI agents">
+<meta property="og:description" content="Sits between an AI agent and its tools, logs every call, learns what is normal and flags what does not fit. Free Python project by Shehab Shibli, with a live demo.">
+<meta property="og:url" content="https://shehab6157-design.github.io/mcp-security-proxy/">
+<meta property="og:image" content="https://shehab6157-design.github.io/og/mcp-security-proxy.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MCP Security Proxy: a machined ring between AI agents and their tools.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230D0905'/%3E%3Cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' fill='none' stroke='%23E3B04B' stroke-width='3.4' stroke-linejoin='round'/%3E%3Cpath d='M32 20.5 43 26.8v12.4L32 45.5 21 39.2V26.8z' fill='%23B38CFF'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" as="image" href="/world-mcp.webp" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preload" as="image" href="/world-mcp-p.webp" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..700&family=Instrument+Sans:wght@400..700&family=IBM+Plex+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/project.css">
+<style>:root{--c:#B38CFF}</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://shehab6157-design.github.io/mcp-security-proxy/", "url": "https://shehab6157-design.github.io/mcp-security-proxy/", "name": "MCP Security Proxy: behavior monitoring for AI agents", "description": "Sits between an AI agent and its tools, logs every call, learns what is normal and flags what does not fit. Free Python project by Shehab Shibli, with a live demo.", "isPartOf": {"@id": "https://shehab6157-design.github.io/#website"}, "about": {"@id": "https://shehab6157-design.github.io/mcp-security-proxy/#project"}, "author": {"@id": "https://shehab6157-design.github.io/#shehab"}}, {"@type": "SoftwareSourceCode", "@id": "https://shehab6157-design.github.io/mcp-security-proxy/#project", "name": "MCP Security Proxy", "description": "Sits between an AI agent and its tools, logs every call, learns what is normal and flags what does not fit. Free Python project by Shehab Shibli, with a live demo.", "url": "https://shehab6157-design.github.io/mcp-security-proxy/", "image": "https://shehab6157-design.github.io/og/mcp-security-proxy.jpg", "author": {"@id": "https://shehab6157-design.github.io/#shehab"}, "inLanguage": "en", "dateModified": "2027-01-02", "codeRepository": "https://github.com/shehab6157-design/mcp-security-proxy", "programmingLanguage": "Python", "license": "https://opensource.org/license/mit", "keywords": "MCP, Model Context Protocol, AI agent security, anomaly detection, audit log, red team, purple team"}, {"@type": "Person", "@id": "https://shehab6157-design.github.io/#shehab", "name": "Shehab Shibli", "url": "https://shehab6157-design.github.io/"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Shehab Shibli", "item": "https://shehab6157-design.github.io/"}, {"@type": "ListItem", "position": 2, "name": "MCP Security Proxy", "item": "https://shehab6157-design.github.io/mcp-security-proxy/"}]}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5 55.4 18.5v27L32 59 8.6 45.5v-27z" fill="none" stroke="#E3B04B" stroke-width="3.6" stroke-linejoin="round"/><path d="M32 20 43 26.3v12.6L32 45.2 21 38.9V26.3z" fill="var(--c)"/></svg>Shehab Shibli</a>
+  <a class="opt" href="#try">Try it</a><a class="opt" href="#how">How it works</a><a class="opt" href="#results">Tests</a><a href="https://github.com/shehab6157-design/mcp-security-proxy">Code</a>
+</div></header>
+<main id="main">
+<div class="hero" style="--shift:6%">
+  <picture class="pic">
+    <source media="(max-aspect-ratio: 4/5)" srcset="/world-mcp-p.webp" width="900" height="1400">
+    <img src="/world-mcp.webp" width="1600" height="1000" alt="Illustration of the proxy: a machined ring between AI agents and six tools, with a chain of log entries running out of it and an alert on a phone." fetchpriority="high">
+  </picture>
+  <div class="wrap"><div class="words">
+    <h1>MCP Security Proxy</h1>
+    <p class="lead">An AI agent can read your files, query your database and send messages for you. This proxy sits between the agent and its tools, writes down every call, learns what is normal for that agent, and tells you when something does not fit.</p>
+    <div class="links"><a class="btn gold" href="#try">Try the detector</a><a class="btn" href="https://github.com/shehab6157-design/mcp-security-proxy">See the code</a></div>
+  </div></div>
+</div>
+<section id="try" aria-labelledby="tryT"><div class="wrap">
+  <h2 id="tryT">Make one tool call</h2>
+  <p class="intro">Meet <code>docs-agent</code>, a made-up agent with quiet habits. It reads files, lists folders and searches documents between 08:00 and 19:00, in small calls. Right now it is sending an email at three in the morning. Change the call and see what the detector says. These are the same rules and limits as in the Python code.</p>
+  <div class="demo">
+    <form id="call" aria-describedby="tryT">
+      <fieldset><legend>Who is calling</legend><div class="picks">
+        <input type="radio" name="agent" id="a1" value="docs-agent" checked><label for="a1">docs-agent</label>
+        <input type="radio" name="agent" id="a2" value="agent-7"><label for="a2">agent-7, never seen before</label>
+      </div></fieldset>
+      <fieldset><legend>Which tool</legend><div class="picks">
+        <input type="radio" name="tool" id="t1" value="read_file"><label for="t1">read_file</label>
+        <input type="radio" name="tool" id="t2" value="list_dir"><label for="t2">list_dir</label>
+        <input type="radio" name="tool" id="t3" value="search_docs"><label for="t3">search_docs</label>
+        <input type="radio" name="tool" id="t4" value="send_email" checked><label for="t4">send_email</label>
+        <input type="radio" name="tool" id="t5" value="run_command"><label for="t5">run_command</label>
+      </div></fieldset>
+      <label class="lab" for="hour">Time of the call: <output id="hourO"></output></label>
+      <input type="range" id="hour" min="0" max="23" step="1" value="3">
+      <label class="lab" for="size">Size of the call: <output id="sizeO"></output></label>
+      <input type="range" id="size" min="0" max="100" step="1" value="31">
+      <label class="lab" for="fan">Different tools used in the same minute: <output id="fanO"></output></label>
+      <input type="range" id="fan" min="1" max="8" step="1" value="1">
+    </form>
+    <div class="out" aria-live="polite">
+      <p class="verdict" id="verdict">Alert</p>
+      <p id="means" style="margin-top:10px">2 odd things at once. You get a Telegram message that recommends suspending docs-agent until someone looks.</p>
+      <ul class="why" id="why"></ul>
+      <p class="note">The call still goes through either way. The proxy warns, it does not block.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="how" aria-labelledby="howT"><div class="wrap split">
+  <div><h2 id="howT">How it works</h2>
+  <p class="intro">I first built this method for networks, where it learns how each computer normally behaves. An agent that suddenly uses a new tool, at a strange hour, with a huge payload, looks a lot like an attacker moving through a network. So I moved the method to AI agents.</p></div>
+  <ol class="steps">
+    <li><h3>Every call is forwarded and recorded</h3><p>The agent talks to the proxy, and the proxy talks to the real tool server. Each call becomes one line in the log: who, which tool, what it touched, how big it was and when.</p></li>
+    <li><h3>It learns what is normal for each agent</h3><p>The tools it uses, the hours it works, the usual size of a call, and how many different tools it uses in one minute.</p></li>
+    <li><h3>New calls are compared with that</h3><p>One odd thing is an observation, written down and nothing more. Two or more together become an alert, because that is when it is worth a person’s time.</p></li>
+    <li><h3>Known jobs are explained, not hidden</h3><p>A backup that runs every night can be listed as a known job. Its signals stop raising alerts, but they stay visible in the output with the name of the job.</p></li>
+    <li><h3>A red team checks the detector</h3><p>A test engine plays an attacker who took over a trusted agent, only on lab machines that are on an exact list. Every round is scored: alert, observation, suppressed or missed.</p></li>
+    <li><h3>Telegram tells the story</h3><p>You get each stage of the run as a message, and a recommendation for a person to act on. The tool never acts by itself.</p></li>
+  </ol>
+</div></section>
+
+<section id="record" aria-labelledby="recT"><div class="wrap">
+  <h2 id="recT">An edited log line gives itself away</h2>
+  <p class="intro">Each line in the log carries a fingerprint (SHA-256) of itself and the line before it. Change one old line and everything after it stops matching. Try it. The fingerprints below are calculated live in your browser. Someone who could rewrite the whole file could rebuild the chain, so it helps to keep a copy of the last fingerprint somewhere else.</p>
+  <div class="scroll"><table id="chain" style="min-width:540px">
+    <caption class="sr">Four log entries with their fingerprints</caption>
+    <thead><tr><th scope="col">Entry</th><th scope="col">Call</th><th scope="col">Fingerprint</th><th scope="col">Check</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <div class="links"><button class="btn" type="button" id="tamper" aria-pressed="false">Secretly change entry 2</button></div>
+  <p class="note" id="chainSay" role="status">All four entries match.</p>
+</div></section>
+
+<section id="results" aria-labelledby="resT"><div class="wrap">
+  <h2 id="resT">What I tested</h2>
+  <ul class="ledger">
+    <li><b>5 of 5</b><p>attack flows caught with no false alarms on made-up network traffic, by the network tool this detector was ported from.</p></li>
+    <li><b>4 weeks</b><p>of slow change were caught too. A simulated agent slowly swapped the tools it used, without one odd call, and the drift check noticed once the mix had turned around.</p></li>
+    <li><b>About 150 times</b><p>is the gap between normal weekly noise (0.001) and the point where that drift check fires (0.15).</p></li>
+    <li><b>1 real operation</b><p>with MITRE Caldera ran from start to end against an agent in my own lab, through the same scope check as the simulated runs.</p></li>
+  </ul>
+</div></section>
+
+<section id="limits" aria-labelledby="limT"><div class="wrap split">
+  <h2 id="limT">What it cannot do yet</h2>
+  <ul class="plain">
+    <li>It has only been tested against clear oddities. A careful attacker who stays inside the agent’s known tools, hours and sizes could slip past.</li>
+    <li>It does not know if a new action is right or wrong. It points, and a person decides.</li>
+    <li>What a call touched, and why, is a best guess. MCP has no standard field for either.</li>
+    <li>It is a lab project that runs when you start it, not a service that is always on.</li>
+  </ul>
+</div></section>
+
+<section id="run" aria-labelledby="runT"><div class="wrap">
+  <h2 id="runT">Run it on your computer</h2>
+  <p class="intro">You need Python 3.12. The test client makes some calls through the proxy to a small practice server, so you can see the whole path without connecting a real agent.</p>
+<pre tabindex="0"><code>git clone https://github.com/shehab6157-design/mcp-security-proxy
+cd mcp-security-proxy
+pip install -r requirements.txt
+
+python3 -m proxy.test_client                    <span class="k"># make some calls, run it a few times</span>
+python3 -m detector.baseline logs/calls.jsonl   <span class="k"># learn what is normal</span>
+python3 -m detector.detector logs/calls.jsonl   <span class="k"># check the calls</span></code></pre>
+</div></section>
+
+<section id="questions" aria-labelledby="qT"><div class="wrap">
+  <h2 id="qT">Questions</h2>
+  <div class="qa">
+    <div><h3>What is an MCP proxy?</h3><p>MCP, the Model Context Protocol, is a standard way for AI agents to use tools. A proxy stands in the middle. The agent thinks it is talking to the tool server, while every call passes through the proxy first.</p></div>
+    <div><h3>How is this different from a firewall for AI agents?</h3><p>A firewall follows rules about what is allowed. This learns the habits of each agent and shows you what is unusual, even when the action is allowed.</p></div>
+    <div><h3>Does it stop a hijacked agent?</h3><p>No. It raises an alert and recommends suspending the agent until someone looks. Cutting things off is the job of <a href="/core-defense/">Core Defense</a>, which uses this proxy as one of its sensors.</p></div>
+    <div><h3>How is it related to APIS?</h3><p>Same idea, different subject. <a href="/apis-lateral-movement-detector/">APIS</a> learns computers and logins on a network. This one learns AI agents.</p></div>
+  </div>
+</div></section>
+<section aria-labelledby="moreT"><div class="wrap">
+  <h2 id="moreT">My other projects</h2>
+  <ul class="more"><li><a href="/apis-lateral-movement-detector/">APIS</a><span>Finds attackers moving inside a network, tested on real data.</span></li><li><a href="/rightpart-work-instructions/">RightPart</a><span>Work instructions for assembly lines that check themselves.</span></li><li><a href="/core-defense/">Core Defense</a><span>A small Linux network that defends itself.</span></li><li><a href="/on-road-animal-detection-system/">On-Road Animal Detection</a><span>An in-car unit that warns drivers about animals.</span></li><li><a href="/bio-inspired-solar-screen/">Bio-Inspired Solar Screen</a><span>Which ideas from nature save a screen’s energy.</span></li><li><a href="/sos-sustainable-orbit-sweeper/">S.O.S: Sustainable Orbit Sweeper</a><span>A satellite concept that cleans up space debris.</span></li><li><a href="/scam-checking-messenger/">Scam-Checking Messenger</a><span>A chat prototype that checks messages before you read them.</span></li><li><a href="/personal-ai-assistant/">Personal AI Assistant</a><span>A private chat assistant that remembers.</span></li></ul>
+</div></section>
+</main>
+<footer><div class="wrap">
+  <p>Made by <a href="/">Shehab Shibli</a>, Network Engineering and Computer Security graduate.</p>
+  <a href="/#contact">Contact me</a>
+  <a href="https://www.linkedin.com/in/shehab-shibli">LinkedIn</a>
+  <a href="https://github.com/shehab6157-design/mcp-security-proxy">Code on GitHub</a>
+</div></footer>
+<script>(function(){
+  // The same checks and limits as detector/detector.py
+  var P={tools:['read_file','list_dir','search_docs'],from:8,to:18,avg:1200,std:400,favg:1.6,fstd:1.0};
+  var Z_SIZE=3, Z_FAN=2, f=document.getElementById('call'), $=function(i){return document.getElementById(i)};
+  function z(v,m,s){return s?(v-m)/s:0}
+  function read(){
+    return {agent:f.agent.value,tool:f.tool.value,hour:+$('hour').value,size:Math.round(200*Math.pow(300,$('size').value/100)/10)*10,fan:+$('fan').value};
+  }
+  function hh(h){return (h<10?'0':'')+h+':00'}
+  function detect(c){
+    if(c.agent!=='docs-agent') return [['UNKNOWN_AGENT','Nobody has seen agent-7 before, so there is no normal to compare it with. That alone is worth noting.']];
+    var s=[];
+    if(P.tools.indexOf(c.tool)<0) s.push(['NEW_TOOL','docs-agent has never used '+c.tool+'.']);
+    if(c.hour<P.from||c.hour>P.to) s.push(['OFF_PATTERN','It is '+hh(c.hour)+'. docs-agent only works from 08:00 to 19:00.']);
+    if(z(c.size,P.avg,P.std)>=Z_SIZE) s.push(['PAYLOAD_OUTLIER',c.size.toLocaleString('en')+' bytes in one call. Its usual call is about 1,200.']);
+    if(z(c.fan,P.favg,P.fstd)>=Z_FAN) s.push(['SEQUENCE_SPIKE',c.fan+' different tools in one minute. It normally uses one or two.']);
+    return s;
+  }
+  function show(){
+    var c=read(), s=detect(c), n=s.length;
+    $('hourO').textContent=hh(c.hour); $('sizeO').textContent=c.size.toLocaleString('en')+' bytes'; $('fanO').textContent=c.fan;
+    $('verdict').textContent=n===0?'Nothing unusual':n===1?'Observation':'Alert';
+    $('means').textContent=n===0?'The call is written to the log, like every call.':n===1?'One odd thing. It is written down, and nobody is disturbed.':n+' odd things at once. You get a Telegram message that recommends suspending '+c.agent+' until someone looks.';
+    var ul=$('why'); ul.textContent='';
+    s.forEach(function(x){var li=document.createElement('li'),b=document.createElement('b'),k=document.createElement('code');k.textContent=x[0];b.appendChild(k);li.appendChild(b);li.appendChild(document.createTextNode(x[1]));ul.appendChild(li)});
+  }
+  f.addEventListener('input',show); f.addEventListener('submit',function(e){e.preventDefault()}); show();
+
+  // The hash chain, as in proxy/audit_log.py: every entry includes the hash of the one before it
+  var log=[['09:12','docs-agent','read_file'],['03:07','docs-agent','send_email'],['09:31','docs-agent','search_docs'],['09:40','docs-agent','list_dir']], stored=[], bad=false;
+  var rows=document.querySelector('#chain tbody'), btn=$('tamper'), say=$('chainSay');
+  function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2)}).join('')})}
+  function chain(list){var out=[],p=Promise.resolve('');list.forEach(function(e){p=p.then(function(prev){return sha(prev+e.join(' ')).then(function(h){out.push(h);return h})})});return p.then(function(){return out})}
+  function draw(){
+    var now=log.map(function(e,i){return bad&&i===1?['09:20',e[1],'read_file']:e});
+    return chain(now).then(function(h){
+      if(!stored.length) stored=h;
+      rows.textContent='';
+      now.forEach(function(e,i){
+        var ok=h[i]===stored[i], tr=document.createElement('tr');
+        [String(i+1),e[0]+'  '+e[1]+'  '+e[2],stored[i].slice(0,12),ok?'matches':'does not match'].forEach(function(v,k){var c=document.createElement(k?'td':'th');if(!k)c.scope='row';if(k===2||k===1){var q=document.createElement('code');q.textContent=v;c.appendChild(q)}else c.textContent=v;if(k===3&&!ok)c.style.color='#FF8A7D';tr.appendChild(c)});
+        rows.appendChild(tr);
+      });
+      btn.setAttribute('aria-pressed',bad); btn.textContent=bad?'Put entry 2 back':'Secretly change entry 2';
+      say.textContent=bad?'Someone hid the 03:07 email. Entry 2 no longer matches its fingerprint, and neither does anything after it.':'All four entries match.';
+    });
+  }
+  if(window.crypto&&crypto.subtle){btn.addEventListener('click',function(){bad=!bad;draw()});draw()} else {btn.hidden=true;say.textContent='Your browser cannot calculate the fingerprints on this page.'}
+})();</script>
+</body>
+</html>

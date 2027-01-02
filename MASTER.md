@@ -79,6 +79,16 @@ APIS keeps the hive: the comb is its world and the page's home. Every other proj
 - **Print**: white, two columns, no 3D, link URLs printed.
 - **404**: one empty cell over the hive, softened.
 
+## Project websites
+
+One address per project (January 2027), made so a search for a project leads to the project and not to its code. They share `project.css`, which takes its colours, type and bevels from the tokens above.
+
+- **Opening**: the project's own world as a still (`world-*.webp`), full width, words beside it on wide screens and under it on phones. Animal detection and S.O.S have their subject on the left, so their words go right (`.hero.right`). Core Defense opens with its demo, a comb of four sensors around one machine. RightPart opens with its own 3D console and wears the app's blue and steel with Instrument Sans for its headings.
+- **One working demo each**, with the rules and limits of the real code, checked against it: the MCP detector's signals and its hash chain, Core Defense's two-sensor rule, the animal alert's distance formula, the messenger's scanner, RightPart's codes, the assistant's briefing, the sweeper's two tools.
+- **Then, in this order**: how it works, results, what it cannot do yet, how to run it, questions, the other projects. Plain words, first person, no claim that the project's read-me does not make.
+- **The messenger** is called Scam-Checking Messenger on its website, because ScamShield is the name of Singapore's official anti-scam app; the page says so.
+- **For search**: one `h1`, a title under 62 characters that starts with the project's name, a description under 165, a canonical address, a preview image in `og/`, structured data, and all text in the HTML.
+
 ## Intro film
 
 A 50-second film plays on a first visit, rendered live in the hive and the project worlds and cut to a hybrid orchestral trailer (`intro.mp3`, 120 BPM): power on (one cell lights in the dark), the thesis over traffic hopping across the comb, APIS, an attack moving laterally until the hive confirms and seals it (359 million real logons scored, 702 of them red-team attacks), the alerts flaring and almost all of them going dark once both sides have to agree (29,058 false alarms down to 306, drawn as 150 cells down to 2; about 85 times more precise), and a dive into Hudward's lit cell. From there each project plays in its own world for two bars, the honeycomb sweeping from one world to the next: Hudward reading a message, a post and a call and raising its crest at each scam (its title carries the app's icon, which nods with the hoopoe's call and catches the light once all three are read), the MCP proxy raising its alert, the in-car unit spotting a horse at night and the cars on the road warned, the solar screen's layers landing as the energy steps down, the sweeper netting debris and lasering a fragment, and the More builds world's two stations, ScamShield and the AI assistant, along their gold line. The comb closes back over the last world on "tested on real data.", the four credentials are sealed in gold on four bells, and the name rises on a swell that falls away to a hush before the trailer's big hit lands. The camera then glides onto the page's own hero shot and the name lands in the heading, so the film becomes the page. No timecode or HUD: a thin progress line, Skip and Sound.

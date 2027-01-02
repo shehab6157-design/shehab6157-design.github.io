@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>On-Road Animal Detection: Raspberry Pi 5, YOLOv5 and AWS</title>
+<meta name="description" content="An in-car unit that spots animals on the road, warns the driver at once and warns cars within 1 km. Raspberry Pi 5, YOLOv5 and AWS IoT, with results and code.">
+<meta name="author" content="Shehab Shibli">
+<meta name="theme-color" content="#0D0905">
+<link rel="canonical" href="https://shehab6157-design.github.io/on-road-animal-detection-system/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Shehab Shibli">
+<meta property="og:title" content="On-Road Animal Detection: Raspberry Pi 5, YOLOv5 and AWS">
+<meta property="og:description" content="An in-car unit that spots animals on the road, warns the driver at once and warns cars within 1 km. Raspberry Pi 5, YOLOv5 and AWS IoT, with results and code.">
+<meta property="og:url" content="https://shehab6157-design.github.io/on-road-animal-detection-system/">
+<meta property="og:image" content="https://shehab6157-design.github.io/og/on-road-animal-detection-system.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="On-Road Animal Detection: a car at night brakes for a horse that the unit has spotted.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230D0905'/%3E%3Cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' fill='none' stroke='%23E3B04B' stroke-width='3.4' stroke-linejoin='round'/%3E%3Cpath d='M32 20.5 43 26.8v12.4L32 45.5 21 39.2V26.8z' fill='%233FD69A'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" as="image" href="/world-animal.webp" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preload" as="image" href="/world-animal-p.webp" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..700&family=Instrument+Sans:wght@400..700&family=IBM+Plex+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/project.css">
+<style>:root{--c:#3FD69A}</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://shehab6157-design.github.io/on-road-animal-detection-system/", "url": "https://shehab6157-design.github.io/on-road-animal-detection-system/", "name": "On-Road Animal Detection: Raspberry Pi 5, YOLOv5 and AWS", "description": "An in-car unit that spots animals on the road, warns the driver at once and warns cars within 1 km. Raspberry Pi 5, YOLOv5 and AWS IoT, with results and code.", "isPartOf": {"@id": "https://shehab6157-design.github.io/#website"}, "about": {"@id": "https://shehab6157-design.github.io/on-road-animal-detection-system/#project"}, "author": {"@id": "https://shehab6157-design.github.io/#shehab"}}, {"@type": "SoftwareSourceCode", "@id": "https://shehab6157-design.github.io/on-road-animal-detection-system/#project", "name": "On-Road Animal Detection", "description": "An in-car unit that spots animals on the road, warns the driver at once and warns cars within 1 km. Raspberry Pi 5, YOLOv5 and AWS IoT, with results and code.", "url": "https://shehab6157-design.github.io/on-road-animal-detection-system/", "image": "https://shehab6157-design.github.io/og/on-road-animal-detection-system.jpg", "author": {"@id": "https://shehab6157-design.github.io/#shehab"}, "inLanguage": "en", "dateModified": "2027-01-02", "alternateName": "On-Road Real-Time Animal Detection and Alert System", "codeRepository": "https://github.com/shehab6157-design/on-road-animal-detection-system", "programmingLanguage": "Python", "license": "https://opensource.org/license/mit", "keywords": "animal detection, road safety, Raspberry Pi 5, YOLOv5, AWS IoT Core, MQTT, edge AI, graduation project", "contributor": [{"@type": "Person", "name": "Osama Mohammad Al-Tawra"}, {"@type": "Person", "name": "Mohammed Yahia"}, {"@type": "Person", "name": "Naseem Atieh"}, {"@type": "Person", "name": "Mahmod Mohamad Al-Smadi"}]}, {"@type": "Person", "@id": "https://shehab6157-design.github.io/#shehab", "name": "Shehab Shibli", "url": "https://shehab6157-design.github.io/"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Shehab Shibli", "item": "https://shehab6157-design.github.io/"}, {"@type": "ListItem", "position": 2, "name": "On-Road Animal Detection", "item": "https://shehab6157-design.github.io/on-road-animal-detection-system/"}]}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5 55.4 18.5v27L32 59 8.6 45.5v-27z" fill="none" stroke="#E3B04B" stroke-width="3.6" stroke-linejoin="round"/><path d="M32 20 43 26.3v12.6L32 45.2 21 38.9V26.3z" fill="var(--c)"/></svg>Shehab Shibli</a>
+  <a class="opt" href="#try">Try it</a><a class="opt" href="#how">How it works</a><a class="opt" href="#results">Results</a><a href="https://github.com/shehab6157-design/on-road-animal-detection-system">Code</a>
+</div></header>
+<main id="main">
+<div class="hero right">
+  <picture class="pic">
+    <source media="(max-aspect-ratio: 4/5)" srcset="/world-animal-p.webp" width="900" height="1400">
+    <img src="/world-animal.webp" width="1600" height="1000" alt="Illustration: a car at night brakes for a horse that the unit has spotted, and a green ring around it sends the warning to other cars." fetchpriority="high">
+  </picture>
+  <div class="wrap"><div class="words">
+    <h1>On-Road Animal Detection</h1>
+    <p class="lead">A small unit that rides under the rear-view mirror. It spots animals on the road, warns the driver at once, and warns every connected car within 1 km through the cloud. It was our graduation project, and I led the team.</p>
+    <div class="links"><a class="btn gold" href="#try">See who gets warned</a><a class="btn" href="https://github.com/shehab6157-design/on-road-animal-detection-system">See the code</a></div>
+  </div></div>
+</div>
+<section id="try" aria-labelledby="tryT"><div class="wrap">
+  <h2 id="tryT">Who gets the warning?</h2>
+  <p class="intro">Your car has just seen a horse. Move the other three cars along the road. The distance is worked out from GPS positions with the same formula that runs in the cloud, and every car within 1 km gets the message.</p>
+  <div class="demo">
+    <div>
+      <svg id="map" viewBox="-262 -132 524 264" role="img" aria-label="Map of the road with a ring of 1 km around your car">
+        <circle r="100" fill="rgb(63 214 154 / .1)" stroke="#3FD69A" stroke-width="1.6" stroke-dasharray="5 5"/>
+        <path d="M-262 76 262 -76" stroke="#3A2A18" stroke-width="20"/><path d="M-262 76 262 -76" stroke="#E3B04B" stroke-width="1.4" stroke-dasharray="12 11" opacity=".7"/>
+        <text x="0" y="-108" text-anchor="middle" fill="#8FE5C2" font-size="14">1 km</text>
+        <g id="cars"></g>
+        <g><circle r="10" fill="#F3E8D2"/><text y="30" text-anchor="middle" fill="#F3E8D2" font-size="14" font-weight="600">Your car</text></g>
+      </svg>
+      <div style="margin-top:20px">
+        <label class="lab" for="c0">Car B: <output id="o0"></output></label><input type="range" id="c0" min="-250" max="250" step="5" value="-60">
+        <label class="lab" for="c1">Car C: <output id="o1"></output></label><input type="range" id="c1" min="-250" max="250" step="5" value="85">
+        <label class="lab" for="c2">Car D: <output id="o2"></output></label><input type="range" id="c2" min="-250" max="250" step="5" value="180">
+      </div>
+    </div>
+    <div class="out" aria-live="polite">
+      <p class="verdict" id="verdict"></p>
+      <ul class="why" id="why"></ul>
+      <p class="note">The positions are made up. In the real system each car reports its place every 5 seconds over the mobile network.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="how" aria-labelledby="howT"><div class="wrap split">
+  <div><h2 id="howT">From the camera to the next car</h2>
+  <p class="intro">The driver’s own alert does not wait for the cloud. It plays on the device the moment an animal is seen.</p></div>
+  <ol class="steps">
+    <li><h3>The camera watches the road</h3><p>A NoIR camera, the kind without an infrared filter, feeds a Raspberry Pi 5 inside the car.</p></li>
+    <li><h3>The model looks for animals</h3><p>A YOLOv5s model that we trained on 10,108 pictures of dogs, horses, cows and sheep checks a frame in about 340 milliseconds.</p></li>
+    <li><h3>The driver hears it at once</h3><p>A sound plays in the car and the sighting is saved on the device.</p></li>
+    <li><h3>The position goes to the cloud</h3><p>The unit reads its GPS position and sends the sighting to AWS IoT Core over an encrypted 4G connection.</p></li>
+    <li><h3>The cloud finds the cars nearby</h3><p>An AWS Lambda function knows where each car was last seen and picks every car within 1 km.</p></li>
+    <li><h3>Those cars are warned</h3><p>Each of them gets the message and plays its own alert.</p></li>
+  </ol>
+</div></section>
+
+<section id="results" aria-labelledby="resT"><div class="wrap">
+  <h2 id="resT">What we measured</h2>
+  <ul class="ledger">
+    <li><b>83%</b><p>mean average precision (mAP at 0.5) over the four animals.</p></li>
+    <li><b>340 <small>ms</small></b><p>per frame on the Raspberry Pi 5, which is about three frames a second.</p></li>
+    <li><b>About $350</b><p>for the parts of one unit.</p></li>
+    <li><b>Top 100</b><p>at the 12th National Technology Parade in Jordan.</p></li>
+  </ul>
+  <div class="scroll"><table>
+    <caption>How well it finds each animal. Recall is the share of animals it found, precision is how often it was right.</caption>
+    <thead><tr><th scope="col">Animal</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">mAP at 0.5</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Dog</th><td>86.1%</td><td>81.2%</td><td>84.2%</td></tr>
+      <tr><th scope="row">Horse</th><td>87.1%</td><td>79.3%</td><td>83.6%</td></tr>
+      <tr><th scope="row">Cow</th><td>81.4%</td><td>67.9%</td><td>77.8%</td></tr>
+      <tr><th scope="row">Sheep</th><td>75.9%</td><td>65.1%</td><td>75.3%</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section id="limits" aria-labelledby="limT"><div class="wrap split">
+  <h2 id="limT">What it cannot do yet</h2>
+  <ul class="plain">
+    <li>It misses about one in three cows and sheep. It needs more pictures of them before anyone relies on it.</li>
+    <li>It knows four animals only. A camel, a deer or a wild boar is not detected.</li>
+    <li>The results come from the university project, not from long tests on real roads, at night and in bad weather.</li>
+    <li>Warning other cars needs mobile coverage, which can be weak on country roads.</li>
+    <li>The full program that joins all the parts was tested with a simulated camera, GPS and cloud. It has not been run again on the real device since.</li>
+  </ul>
+</div></section>
+
+<section id="team" aria-labelledby="teamT"><div class="wrap split">
+  <h2 id="teamT">The team</h2>
+  <div>
+    <p>We built it at Jordan University of Science and Technology between 2024 and 2025. I was the team leader. I set up Linux on the Raspberry Pi 5 and wrote the MQTT and AWS IoT code that sends the alerts.</p>
+    <p style="margin-top:14px">I worked on it with Osama Mohammad Al-Tawra, Mohammed Yahia, Naseem Atieh and Mahmod Mohamad Al-Smadi. Dr. Fahed Awad was our supervisor.</p>
+  </div>
+</div></section>
+
+<section id="questions" aria-labelledby="qT"><div class="wrap">
+  <h2 id="qT">Questions</h2>
+  <div class="qa">
+    <div><h3>Does it work without internet?</h3><p>The driver’s own alert does, because the model runs on the device. Warning the other cars needs the 4G connection.</p></div>
+    <div><h3>Where does the unit sit?</h3><p>Inside the car, under the rear-view mirror, looking at the road ahead. Nothing has to be built beside the road.</p></div>
+    <div><h3>What hardware does it use?</h3><p>A Raspberry Pi 5, a NoIR camera and a SIM7600 module for 4G and GPS.</p></div>
+    <div><h3>Is it secure?</h3><p>Each unit has its own certificate, and its messages to the cloud are encrypted with TLS.</p></div>
+  </div>
+</div></section>
+<section aria-labelledby="moreT"><div class="wrap">
+  <h2 id="moreT">My other projects</h2>
+  <ul class="more"><li><a href="/apis-lateral-movement-detector/">APIS</a><span>Finds attackers moving inside a network, tested on real data.</span></li><li><a href="/rightpart-work-instructions/">RightPart</a><span>Work instructions for assembly lines that check themselves.</span></li><li><a href="/core-defense/">Core Defense</a><span>A small Linux network that defends itself.</span></li><li><a href="/mcp-security-proxy/">MCP Security Proxy</a><span>Watches what AI agents do with their tools.</span></li><li><a href="/bio-inspired-solar-screen/">Bio-Inspired Solar Screen</a><span>Which ideas from nature save a screen’s energy.</span></li><li><a href="/sos-sustainable-orbit-sweeper/">S.O.S: Sustainable Orbit Sweeper</a><span>A satellite concept that cleans up space debris.</span></li><li><a href="/scam-checking-messenger/">Scam-Checking Messenger</a><span>A chat prototype that checks messages before you read them.</span></li><li><a href="/personal-ai-assistant/">Personal AI Assistant</a><span>A private chat assistant that remembers.</span></li></ul>
+</div></section>
+</main>
+<footer><div class="wrap">
+  <p>Team led by <a href="/">Shehab Shibli</a>, Network Engineering and Computer Security graduate.</p>
+  <a href="/#contact">Contact me</a>
+  <a href="https://www.linkedin.com/in/shehab-shibli">LinkedIn</a>
+  <a href="https://github.com/shehab6157-design/on-road-animal-detection-system">Code on GitHub</a>
+</div></footer>
+<script>(function(){
+  // The same distance formula as cloud/lambda_function.py
+  function haversine(a,b,c,d){var R=6371,r=Math.PI/180,x=Math.sin((c-a)*r/2),y=Math.sin((d-b)*r/2),h=x*x+Math.cos(a*r)*Math.cos(c*r)*y*y;return R*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h))}
+  var LAT=32.5,LON=36,ang=Math.atan2(76,262),names=['Car B','Car C','Car D'],$=function(i){return document.getElementById(i)},NS='http://www.w3.org/2000/svg';
+  function pos(k){var x=k*Math.cos(ang),y=k*Math.sin(ang);return {lat:LAT+y/111.195,lon:LON+x/(111.195*Math.cos(LAT*Math.PI/180))}}
+  function el(n,a,t){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(t)e.textContent=t;return e}
+  function show(){
+    var g=$('cars'),ul=$('why'),warned=0;g.textContent='';ul.textContent='';
+    names.forEach(function(n,i){
+      var km=+$('c'+i).value/100,p=pos(km),d=haversine(LAT,LON,p.lat,p.lon),hit=d<=1,x=km*100*Math.cos(ang),y=-km*100*Math.sin(ang);
+      if(hit)warned++;
+      $('o'+i).textContent=km===0?'right beside you':Math.abs(km).toFixed(2)+' km '+(km<0?'behind you':'ahead of you');
+      g.appendChild(el('circle',{cx:x,cy:y,r:8,fill:hit?'#3FD69A':'#6B5A43',stroke:'#0D0905','stroke-width':2}));
+      g.appendChild(el('text',{x:x,y:y-15,'text-anchor':'middle',fill:hit?'#8FE5C2':'#A99677','font-size':14,'font-weight':600},n));
+      var li=document.createElement('li'),b=document.createElement('b');b.textContent=n+(hit?' is warned':' gets nothing');li.appendChild(b);
+      li.appendChild(document.createTextNode(d.toFixed(2)+' km away'+(hit?'.':', outside the ring.')));if(!hit)li.style.borderColor='#5B4A33';ul.appendChild(li);
+    });
+    $('verdict').textContent=warned===0?'Nobody else is close':warned===1?'One car is warned':warned===2?'Two cars are warned':'All three are warned';
+  }
+  [0,1,2].forEach(function(i){$('c'+i).addEventListener('input',show)}); show();
+})();</script>
+</body>
+</html>

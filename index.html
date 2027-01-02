@@ -32,7 +32,7 @@
 <script>(function(){var l=document.getElementById("fontcss");if(l){if(l.sheet)l.media="all";else l.addEventListener("load",function(){l.media="all"});}})();</script>
 <script>(function(){try{var d=document.documentElement,q=location.search,n=navigator,seen=false,still=false;try{seen=sessionStorage.getItem("ss-intro")==="seen"}catch(e){}try{still=localStorage.getItem("ss-motion")==="off"}catch(e){}var bot=/bot|crawl|spider|lighthouse|slurp|bingpreview|facebookexternalhit|embedly|whatsapp|telegram|linkedinbot|twitterbot|headless/i.test(n.userAgent||"")||n.webdriver;var rm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;var gl=!!window.WebGL2RenderingContext;if(/[?&]intro=1\b/.test(q)||(!/[?&]intro=0\b/.test(q)&&gl&&!seen&&!still&&!bot&&!rm&&!location.hash)){d.classList.add("intro-hold","intro-show");var s=document.createElement("script");s.src="intro.js?v=79d5e509";s.async=true;s.setAttribute("data-intro","1");document.head.appendChild(s);var off=function(){if(!window.__introReady&&d.classList.contains("intro-show")){d.classList.remove("intro-hold","intro-show");dispatchEvent(new Event("intro-off"))}};addEventListener("load",function(){setTimeout(off,300)});setTimeout(off,9000)}}catch(e){}})();</script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"Person","name":"Shehab Shibli","alternateName":"שהאב שיבלי","url":"https://shehab6157-design.github.io/","email":"mailto:shehab6157@gmail.com","jobTitle":"Network Engineering and Computer Security Graduate","image":"https://shehab6157-design.github.io/shehab-shibli.jpg","alumniOf":{"@type":"CollegeOrUniversity","name":"Jordan University of Science and Technology"},"knowsLanguage":["Arabic","English","Hebrew"],"knowsAbout":["Network security","Anomaly detection","Lateral movement detection","Intrusion detection and response","AI agent security","Scam and phishing detection","Digital work instructions","AWS","Cisco networking"],"sameAs":["https://www.linkedin.com/in/shehab-shibli","https://github.com/shehab6157-design"]}
+{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://shehab6157-design.github.io/#website","name":"Shehab Shibli","alternateName":["Shehab Shibli Portfolio","shehab6157-design.github.io"],"url":"https://shehab6157-design.github.io/","inLanguage":"en","author":{"@id":"https://shehab6157-design.github.io/#shehab"}},{"@type":"Person","@id":"https://shehab6157-design.github.io/#shehab","name":"Shehab Shibli","alternateName":"שהאב שיבלי","url":"https://shehab6157-design.github.io/","email":"mailto:shehab6157@gmail.com","jobTitle":"Network Engineering and Computer Security Graduate","image":"https://shehab6157-design.github.io/shehab-shibli.jpg","alumniOf":{"@type":"CollegeOrUniversity","name":"Jordan University of Science and Technology"},"knowsLanguage":["Arabic","English","Hebrew"],"knowsAbout":["Network security","Anomaly detection","Lateral movement detection","Intrusion detection and response","AI agent security","Scam and phishing detection","Digital work instructions","AWS","Cisco networking"],"sameAs":["https://www.linkedin.com/in/shehab-shibli","https://github.com/shehab6157-design"]}]}
 </script>
 <style>
 /* Golden Hive. The page sits in front of a live 3D honeycomb of brushed gold and amber glass (three.js), lit like a studio
@@ -299,6 +299,8 @@ html:not(.hive-live) .pick-hint{display:none}
 .feature{padding:clamp(20px,3vw,44px)}
 .feat-top{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:clamp(24px,3.6vw,56px);align-items:start}
 .feature .specimen{aspect-ratio:16/10}
+.cell .body h3 a{color:inherit;text-decoration:none;text-decoration-thickness:1px;text-underline-offset:.14em}
+.cell .body h3 a:hover{text-decoration:underline;text-decoration-color:var(--gold)}
 .feature .body h3{margin-top:14px;font-size:clamp(28px,2.8vw,40px)}
 /* the sketch and how it was tested on the left, the project on the right; stacked on narrow screens, the project comes before the testing */
 @media (min-width:1101px){.feat-top{grid-template-rows:auto 1fr;row-gap:30px}.feat-top .body{grid-column:2;grid-row:1 / span 2}.tested{grid-column:1;grid-row:2}}
@@ -786,7 +788,7 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
         </div>
         <div class="body">
           <p class="kicker"><span class="tag">Flagship, public repo</span><span>Network, identity and AI agents</span></p>
-          <h3>APIS: Adaptive Protective Immune System</h3>
+          <h3><a href="/apis-lateral-movement-detector/">APIS: Adaptive Protective Immune System</a></h3>
           <p>Catches attackers moving inside a network, stolen credentials and hijacked AI agents. It learns a baseline for every device and, like a honeybee colony, never acts on a single anomaly signal: a pattern has to repeat, or different kinds of evidence have to agree.</p>
           <ul class="facts">
             <li>Network signals: <span class="sig">NEW_PEER</span> <span class="sig">OFF_HOURS</span> <span class="sig">VOLUME_OUTLIER</span> <span class="sig">FANOUT_SPIKE</span></li>
@@ -796,8 +798,8 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
           </ul>
           <ul class="chips"><li>Python</li><li>FastAPI</li><li>Anomaly detection</li><li>MITRE ATT&amp;CK</li><li>LANL dataset</li><li>tcpdump</li></ul>
           <div class="links">
-            <a class="btn gold" href="https://github.com/shehab6157-design/apis-lateral-movement-detector" target="_blank" rel="noopener">View the code</a>
-            <a class="btn" href="https://shehab6157-design.github.io/apis-lateral-movement-detector/" target="_blank" rel="noopener">Project site</a>
+            <a class="btn gold" href="/apis-lateral-movement-detector/">Visit the website</a>
+            <a class="btn" href="https://github.com/shehab6157-design/apis-lateral-movement-detector" target="_blank" rel="noopener">View the code</a>
           </div>
         </div>
         <div class="tested">
@@ -868,7 +870,7 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
           <p class="cap">A step at the bench, illustration</p>
           <div class="body">
             <p class="kicker"><span class="tag">Live demo, made-up products</span><span>Digital work instructions</span></p>
-            <h3>RightPart: work instructions that check themselves</h3>
+            <h3><a href="/rightpart-work-instructions/">RightPart: work instructions that check themselves</a></h3>
             <p>Most assembly lines still build from PDFs, and a PDF cannot check anything. In RightPart every part is known by all of its codes, each step is shown in 3D, and a wrong part is stopped at the bench before it is fitted.</p>
             <ul class="facts">
               <li>An integrity check compares the parts list, the instructions and the change history, and finds a step that still fits a screw that an engineering change replaced</li>
@@ -879,6 +881,7 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
             <ul class="chips"><li>JavaScript</li><li>three.js</li><li>IndexedDB</li><li>Offline app</li></ul>
             <div class="links">
               <a class="btn gold" href="https://shehab6157-design.github.io/rightpart/" target="_blank" rel="noopener">Open RightPart</a>
+              <a class="btn" href="/rightpart-work-instructions/">Visit the website</a>
               <a class="btn" href="https://github.com/shehab6157-design/shehab6157-design.github.io/tree/main/rightpart" target="_blank" rel="noopener">View the code</a>
             </div>
           </div>
@@ -892,7 +895,7 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
           <p class="cap">How it stops an SSH attack, illustration</p>
           <div class="body">
             <p class="kicker"><span class="tag">Public repo</span><span>Detection and response</span></p>
-            <h3>Core Defense: a small network that defends itself</h3>
+            <h3><a href="/core-defense/">Core Defense: a small network that defends itself</a></h3>
             <p>A small agent on each Linux machine watches logs, network traffic and AI agents. When two independent sensors agree on an attacker, Core Defense cuts it off with a real firewall rule. One sensor alone is never enough.</p>
             <div class="metrics">
               <div class="metric"><b>0 of <span data-count="60">60</span></b><span>prompt injections hidden in log lines led to a harmful action</span></div>
@@ -906,7 +909,7 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
               <li>A lab project so far, tested only on machines I own</li>
             </ul>
             <ul class="chips"><li>Python</li><li>Linux</li><li>nftables</li><li>systemd</li><li>Signed messages</li></ul>
-            <div class="links"><a class="btn" href="https://github.com/shehab6157-design/core-defense" target="_blank" rel="noopener">View the code</a></div>
+            <div class="links"><a class="btn gold" href="/core-defense/">Visit the website</a><a class="btn" href="https://github.com/shehab6157-design/core-defense" target="_blank" rel="noopener">View the code</a></div>
           </div>
         </article>
       </div>
@@ -918,7 +921,7 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
           <p class="cap">Illustration</p>
           <div class="body">
             <p class="kicker"><span class="tag">Public repo</span><span>AI agent security</span></p>
-            <h3>MCP Security Proxy: behavior monitoring for AI agents</h3>
+            <h3><a href="/mcp-security-proxy/">MCP Security Proxy: behavior monitoring for AI agents</a></h3>
             <p>Sits between an AI agent and its tools. It logs every call to a hash-chained audit trail, learns each agent's normal pattern (tools, hours, payload size, fan-out) and flags what doesn't fit.</p>
             <ul class="facts">
               <li>Tiered like APIS: one signal is logged as an observation; two or more correlated signals become an alert, narrated live to Telegram</li>
@@ -926,7 +929,7 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
               <li>Purple-team loop: a scope-gated red engine (fail-closed allowlist) runs simulated attack rounds, and every round is scored as alert, observation, suppressed or missed; a separate mode launches real MITRE Caldera operations against my lab VM</li>
             </ul>
             <ul class="chips"><li>Python</li><li>MCP</li><li>MITRE Caldera</li><li>Telegram</li><li>Anomaly detection</li></ul>
-            <div class="links"><a class="btn" href="https://github.com/shehab6157-design/mcp-security-proxy" target="_blank" rel="noopener">View the code</a></div>
+            <div class="links"><a class="btn gold" href="/mcp-security-proxy/">Visit the website</a><a class="btn" href="https://github.com/shehab6157-design/mcp-security-proxy" target="_blank" rel="noopener">View the code</a></div>
           </div>
         </article>
       </div>
@@ -938,7 +941,7 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
           <p class="cap">In-car NoIR camera view, illustration</p>
           <div class="body">
             <p class="kicker"><span class="tag">Graduation project</span><span>I led the team</span></p>
-            <h3>Real-Time Animal Detection &amp; Alert System</h3>
+            <h3><a href="/on-road-animal-detection-system/">Real-Time Animal Detection &amp; Alert System</a></h3>
             <p>A unit that rides under a car's rear-view mirror: a Raspberry Pi 5 and a NoIR night-vision camera spot animals on the road ahead, alert the driver at once and warn vehicles within 1 km through the cloud.</p>
             <div class="metrics">
               <div class="metric"><b><span data-count="83">83</span>%</b><span>mAP with YOLOv5</span></div>
@@ -950,7 +953,7 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
               <li>Top 100 at Jordan's 12th National Technology Parade</li>
             </ul>
             <ul class="chips"><li>YOLOv5</li><li>Raspberry Pi 5</li><li>MQTT/TLS</li><li>AWS IoT</li></ul>
-            <div class="links"><a class="btn" href="https://github.com/shehab6157-design/on-road-animal-detection-system" target="_blank" rel="noopener">View the code</a></div>
+            <div class="links"><a class="btn gold" href="/on-road-animal-detection-system/">Visit the website</a><a class="btn" href="https://github.com/shehab6157-design/on-road-animal-detection-system" target="_blank" rel="noopener">View the code</a></div>
           </div>
         </article>
       </div>
@@ -962,7 +965,7 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
           <p class="cap">One simulated day, illustration</p>
           <div class="body">
             <p class="kicker"><span class="tag">Public repo, MIT license</span><span>Bio-inspired design</span></p>
-            <h3>Bio-Inspired Solar Screen</h3>
+            <h3><a href="/bio-inspired-solar-screen/">Bio-Inspired Solar Screen</a></h3>
             <p>An open simulation model of how screens use energy. It models ten mechanisms borrowed from nature, from moth-eye anti-glare and firefly light extraction to hummingbird torpor and a honeybee-style household colony, and stacks them device by device.</p>
             <div class="metrics">
               <div class="metric"><b><span data-count="68">68</span>%</b><span>less energy for a phone over one office day (6,300 → 2,004 J)</span></div>
@@ -973,7 +976,7 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
               <li>Negative findings are published too: harvesting light on a glowing screen is a net loss, and a sky-cooling layer makes a phone hotter</li>
             </ul>
             <ul class="chips"><li>Python</li><li>Monte Carlo</li><li>PVGIS data</li><li>Bio-inspired design</li></ul>
-            <div class="links"><a class="btn" href="https://github.com/shehab6157-design/bio-inspired-solar-screen" target="_blank" rel="noopener">View the code</a></div>
+            <div class="links"><a class="btn gold" href="/bio-inspired-solar-screen/">Visit the website</a><a class="btn" href="https://github.com/shehab6157-design/bio-inspired-solar-screen" target="_blank" rel="noopener">View the code</a></div>
           </div>
         </article>
       </div>
@@ -985,14 +988,14 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
           <p class="cap">Mission concept, illustration</p>
           <div class="body">
             <p class="kicker"><span class="tag">3rd place, NASA Space Apps 2025</span><span>Team leader</span></p>
-            <h3>S.O.S: Sustainable Orbit Sweeper</h3>
+            <h3><a href="/sos-sustainable-orbit-sweeper/">S.O.S: Sustainable Orbit Sweeper</a></h3>
             <p>With Team Orion I co-designed a modular satellite concept that cleans debris from low Earth orbit. I led the concept documentation and the mission architecture presentation.</p>
             <ul class="facts">
               <li>Net-and-gel capture for small debris, a laser array for larger fragments</li>
               <li>Onboard recycling unit and research core</li>
             </ul>
             <ul class="chips"><li>Mission architecture</li><li>Systems design</li><li>Technical writing</li></ul>
-            <div class="links"><a class="btn" href="https://github.com/shehab6157-design/sos-sustainable-orbit-sweeper" target="_blank" rel="noopener">Read the concept</a></div>
+            <div class="links"><a class="btn gold" href="/sos-sustainable-orbit-sweeper/">Visit the website</a><a class="btn" href="https://github.com/shehab6157-design/sos-sustainable-orbit-sweeper" target="_blank" rel="noopener">View the code</a></div>
           </div>
         </article>
       </div>
@@ -1003,20 +1006,20 @@ html.intro-show{overflow:hidden;scrollbar-gutter:stable}
             <div class="specimen"><canvas data-scene="chat" aria-hidden="true"></canvas></div>
             <div class="body">
               <p class="kicker"><span class="gem" aria-hidden="true"></span><span class="tag">In development</span></p>
-              <h3>ScamShield</h3>
+              <h3><a href="/scam-checking-messenger/">ScamShield</a></h3>
               <p>A messenger prototype on the Matrix protocol with my own self-hosted Dendrite homeserver. My client checks every incoming message for scam signals and flags likely scams with a warning instead of blocking them. Next: end-to-end encryption and Hudward's detection engine.</p>
               <ul class="chips"><li>Matrix</li><li>Dendrite</li><li>Node.js</li></ul>
-              <div class="links"><a class="btn" href="https://github.com/shehab6157-design/scamshield" target="_blank" rel="noopener">View the code</a></div>
+              <div class="links"><a class="btn gold" href="/scam-checking-messenger/">Visit the website</a><a class="btn" href="https://github.com/shehab6157-design/scamshield" target="_blank" rel="noopener">View the code</a></div>
             </div>
           </article>
           <article class="cell mini" data-host data-focus="1" style="--c:var(--c-ai)">
             <div class="specimen"><canvas data-scene="memory" aria-hidden="true"></canvas></div>
             <div class="body">
               <p class="kicker"><span class="gem" aria-hidden="true"></span><span class="tag">Full-stack build</span></p>
-              <h3>Personal AI Assistant</h3>
+              <h3><a href="/personal-ai-assistant/">Personal AI Assistant</a></h3>
               <p>An AI assistant web app with persistent memory, built on the Claude API, FastAPI and SQLite. Every chat includes my saved facts and the last 20 messages, and Claude decides which new facts to save through a tool call.</p>
               <ul class="chips"><li>Claude API</li><li>FastAPI</li><li>SQLite</li><li>Tool use</li></ul>
-              <div class="links"><a class="btn" href="https://github.com/shehab6157-design/personal-assistant" target="_blank" rel="noopener">View the code</a></div>
+              <div class="links"><a class="btn gold" href="/personal-ai-assistant/">Visit the website</a><a class="btn" href="https://github.com/shehab6157-design/personal-assistant" target="_blank" rel="noopener">View the code</a></div>
             </div>
           </article>
         </div>
