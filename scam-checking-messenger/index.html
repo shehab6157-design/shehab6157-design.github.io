@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scam-checking messenger: a Matrix chat prototype</title>
+<meta name="description" content="A chat prototype on the Matrix protocol that checks each message for scam signs before you read it. Try its rules in your browser. Made by Shehab Shibli.">
+<meta name="author" content="Shehab Shibli">
+<meta name="theme-color" content="#0D0905">
+<link rel="canonical" href="https://shehab6157-design.github.io/scam-checking-messenger/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Shehab Shibli">
+<meta property="og:title" content="Scam-checking messenger: a Matrix chat prototype">
+<meta property="og:description" content="A chat prototype on the Matrix protocol that checks each message for scam signs before you read it. Try its rules in your browser. Made by Shehab Shibli.">
+<meta property="og:url" content="https://shehab6157-design.github.io/scam-checking-messenger/">
+<meta property="og:image" content="https://shehab6157-design.github.io/og/scam-checking-messenger.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Scam-Checking Messenger: messages pass a ring that checks them before they reach a phone.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230D0905'/%3E%3Cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' fill='none' stroke='%23E3B04B' stroke-width='3.4' stroke-linejoin='round'/%3E%3Cpath d='M32 20.5 43 26.8v12.4L32 45.5 21 39.2V26.8z' fill='%236E9BFF'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" as="image" href="/world-relay-0.webp" media="(min-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preload" as="image" href="/world-relay-0-p.webp" media="(max-aspect-ratio: 4/5)" fetchpriority="high">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..700&family=Instrument+Sans:wght@400..700&family=IBM+Plex+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/project.css">
+<style>:root{--c:#6E9BFF}</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://shehab6157-design.github.io/scam-checking-messenger/", "url": "https://shehab6157-design.github.io/scam-checking-messenger/", "name": "Scam-checking messenger: a Matrix chat prototype", "description": "A chat prototype on the Matrix protocol that checks each message for scam signs before you read it. Try its rules in your browser. Made by Shehab Shibli.", "isPartOf": {"@id": "https://shehab6157-design.github.io/#website"}, "about": {"@id": "https://shehab6157-design.github.io/scam-checking-messenger/#project"}, "author": {"@id": "https://shehab6157-design.github.io/#shehab"}}, {"@type": "SoftwareSourceCode", "@id": "https://shehab6157-design.github.io/scam-checking-messenger/#project", "name": "Scam-Checking Messenger", "description": "A chat prototype on the Matrix protocol that checks each message for scam signs before you read it. Try its rules in your browser. Made by Shehab Shibli.", "url": "https://shehab6157-design.github.io/scam-checking-messenger/", "image": "https://shehab6157-design.github.io/og/scam-checking-messenger.jpg", "author": {"@id": "https://shehab6157-design.github.io/#shehab"}, "inLanguage": "en", "dateModified": "2027-01-02", "codeRepository": "https://github.com/shehab6157-design/scamshield", "programmingLanguage": "JavaScript", "license": "https://opensource.org/license/mit", "keywords": "Matrix protocol, Dendrite, scam detection, phishing, encrypted messaging, Node.js"}, {"@type": "Person", "@id": "https://shehab6157-design.github.io/#shehab", "name": "Shehab Shibli", "url": "https://shehab6157-design.github.io/"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Shehab Shibli", "item": "https://shehab6157-design.github.io/"}, {"@type": "ListItem", "position": 2, "name": "Scam-Checking Messenger", "item": "https://shehab6157-design.github.io/scam-checking-messenger/"}]}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5 55.4 18.5v27L32 59 8.6 45.5v-27z" fill="none" stroke="#E3B04B" stroke-width="3.6" stroke-linejoin="round"/><path d="M32 20 43 26.3v12.6L32 45.2 21 38.9V26.3z" fill="var(--c)"/></svg>Shehab Shibli</a>
+  <a class="opt" href="#try">Try it</a><a class="opt" href="#how">How it works</a><a class="opt" href="#limits">Limits</a><a href="https://github.com/shehab6157-design/scamshield">Code</a>
+</div></header>
+<main id="main">
+<div class="hero" style="--shift:17%">
+  <picture class="pic">
+    <source media="(max-aspect-ratio: 4/5)" srcset="/world-relay-0-p.webp" width="900" height="1400">
+    <img src="/world-relay-0.webp" width="1600" height="1000" alt="Illustration: messages travel from a Matrix room through my own server, pass a golden ring that checks them, and arrive on a phone with a warning." fetchpriority="high">
+  </picture>
+  <div class="wrap"><div class="words">
+    <h1>Scam-Checking Messenger</h1>
+    <p class="lead">A chat prototype that checks every incoming message before you read it, and puts a warning on the ones that look like a scam. It runs on the Matrix protocol with my own server, and the checking happens in the app on your side.</p>
+    <div class="links"><a class="btn gold" href="#try">Check a message</a><a class="btn" href="https://github.com/shehab6157-design/scamshield">See the code</a></div>
+  </div></div>
+</div>
+<section id="try" aria-labelledby="tryT"><div class="wrap">
+  <h2 id="tryT">See what the prototype sees</h2>
+  <p class="intro">Type a message, or start with an example. These are the exact rules of the prototype, and they run in your browser. Nothing you type is sent or saved.</p>
+  <div class="demo">
+    <div>
+      <label class="lab" for="msg">The message</label>
+      <textarea id="msg" spellcheck="false">Your account is suspended! Click here immediately: http://192.168.1.1/verify</textarea>
+      <div class="picks" style="margin-top:14px">
+        <button class="pick" type="button" data-m="Your account is suspended! Click here immediately: http://192.168.1.1/verify">Bank scam</button>
+        <button class="pick" type="button" data-m="Your parcel is waiting. Pay the small fee here: https://bit.ly/3xParcel">Parcel scam</button>
+        <button class="pick" type="button" data-m="Hi, are we still on for dinner at seven?">A friend</button>
+        <button class="pick" type="button" data-m="Hi mum, my phone broke. This is my new number. Can you send money for the rent today?">A scam it misses</button>
+      </div>
+    </div>
+    <div class="out" aria-live="polite">
+      <p class="verdict" id="verdict"></p>
+      <ul class="why" id="why"></ul>
+      <p class="note" id="care"></p>
+    </div>
+  </div>
+  <p class="note">This is a small prototype, so please do not rely on it to decide if a real message is safe. If money, a password or a code is involved, contact the company or the person through a number you already had.</p>
+</div></section>
+
+<section id="how" aria-labelledby="howT"><div class="wrap split">
+  <div><h2 id="howT">How it works</h2>
+  <p class="intro">Most chat apps show a scam message exactly like a message from a friend. Here the app reads it first.</p></div>
+  <ol class="steps">
+    <li><h3>My own message server</h3><p>A Dendrite server speaks the Matrix protocol, an open standard for chat, with a Postgres database behind it. Both start with one Docker command.</p></li>
+    <li><h3>The app receives a message</h3><p>A small Node.js client logs in, listens to its rooms and picks up every new message.</p></li>
+    <li><h3>The message is checked first</h3><p>The client looks for links that hide where they go, links that point to a bare number instead of a name, and phrases that push you to act fast.</p></li>
+    <li><h3>It is shown with a clear warning</h3><p>One sign gives a soft warning, two or more a strong one. The message is never blocked or deleted, so you always decide.</p></li>
+  </ol>
+</div></section>
+
+<section id="limits" aria-labelledby="limT"><div class="wrap split">
+  <h2 id="limT">What it cannot do yet</h2>
+  <ul class="plain">
+    <li>The rules are simple. They know a few link shorteners and seven pressure phrases, all in English, and they miss most clever scams.</li>
+    <li>There is no chat screen yet. The client writes to a terminal.</li>
+    <li>The test rooms are not encrypted. Matrix supports end-to-end encryption, and adding it is one of the next steps.</li>
+    <li>It is set up for testing on your own computer, not for the open internet.</li>
+  </ul>
+</div></section>
+
+<section id="run" aria-labelledby="runT"><div class="wrap">
+  <h2 id="runT">Run it on your computer</h2>
+  <p class="intro">You need Docker and Node.js. The code’s read-me file shows how to create two test users and a room between them.</p>
+<pre tabindex="0"><code>git clone https://github.com/shehab6157-design/scamshield
+cd scamshield
+docker compose run --rm generate-config   <span class="k"># first time only</span>
+docker compose up -d                      <span class="k"># start the server</span>
+
+cd client
+npm install
+HOMESERVER=http://localhost:8008 USERNAME=alice PASSWORD=test1234 npm start</code></pre>
+</div></section>
+
+<section id="questions" aria-labelledby="qT"><div class="wrap">
+  <h2 id="qT">Questions</h2>
+  <div class="qa">
+    <div><h3>Is this the ScamShield app from Singapore?</h3><p>No. The code of this prototype is stored under the name “scamshield”, but it has nothing to do with Singapore’s official ScamShield app. If you are looking for that one, go to <a href="https://www.scamshield.gov.sg">scamshield.gov.sg</a>.</p></div>
+    <div><h3>Does it read my private messages?</h3><p>The check runs in the app on your own device, after the message arrives. The server does not need to read it, so the idea can still work with encrypted chats.</p></div>
+    <div><h3>Why not just block scams?</h3><p>Because every filter makes mistakes. A warning keeps a real message from disappearing.</p></div>
+    <div><h3>What is Matrix?</h3><p>An open standard for chat. Anyone can run a server, and servers can talk to each other, a little like email.</p></div>
+  </div>
+</div></section>
+<section aria-labelledby="moreT"><div class="wrap">
+  <h2 id="moreT">My other projects</h2>
+  <ul class="more"><li><a href="/apis-lateral-movement-detector/">APIS</a><span>Finds attackers moving inside a network, tested on real data.</span></li><li><a href="/rightpart-work-instructions/">RightPart</a><span>Work instructions for assembly lines that check themselves.</span></li><li><a href="/core-defense/">Core Defense</a><span>A small Linux network that defends itself.</span></li><li><a href="/mcp-security-proxy/">MCP Security Proxy</a><span>Watches what AI agents do with their tools.</span></li><li><a href="/on-road-animal-detection-system/">On-Road Animal Detection</a><span>An in-car unit that warns drivers about animals.</span></li><li><a href="/bio-inspired-solar-screen/">Bio-Inspired Solar Screen</a><span>Which ideas from nature save a screen’s energy.</span></li><li><a href="/sos-sustainable-orbit-sweeper/">S.O.S: Sustainable Orbit Sweeper</a><span>A satellite concept that cleans up space debris.</span></li><li><a href="/personal-ai-assistant/">Personal AI Assistant</a><span>A private chat assistant that remembers.</span></li></ul>
+</div></section>
+</main>
+<footer><div class="wrap">
+  <p>Made by <a href="/">Shehab Shibli</a>, Network Engineering and Computer Security graduate.</p>
+  <a href="/#contact">Contact me</a>
+  <a href="https://www.linkedin.com/in/shehab-shibli">LinkedIn</a>
+  <a href="https://github.com/shehab6157-design/scamshield">Code on GitHub</a>
+</div></footer>
+<script>(function(){
+  // The same rules as client/scamDetector.js
+  var SHORT=["bit.ly","tinyurl.com","t.co","goo.gl","ow.ly","is.gd"], URLS=/https?:\/\/[^\s]+/gi, IP=/https?:\/\/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/i;
+  var PUSH=["verify your account","act now","urgent","suspended","click here immediately","confirm your password","limited time"];
+  function scan(t){
+    var r=[],low=t.toLowerCase();
+    (t.match(URLS)||[]).forEach(function(u){
+      if(IP.test(u)) r.push(['The link points to a bare number',u+' has no company name in it, only an address made of numbers.']);
+      if(SHORT.some(function(s){return u.indexOf(s)>=0})) r.push(['The link hides where it goes',u+' is a shortened link, so you cannot see the real address.']);
+    });
+    PUSH.forEach(function(p){if(low.indexOf(p)>=0) r.push(['It pushes you to act','It says “'+p+'”.'])});
+    return r;
+  }
+  var m=document.getElementById('msg'),v=document.getElementById('verdict'),w=document.getElementById('why'),c=document.getElementById('care');
+  function show(){
+    var t=m.value.trim(),r=scan(t); w.textContent='';
+    v.textContent=!t?'Write something first':r.length===0?'No sign found':r.length===1?'Possible risk':'High risk';
+    c.textContent=!t?'':r.length===0?'These few rules found nothing. That does not mean the message is safe.':'The message would still be shown, with this warning on it.';
+    r.forEach(function(x){var li=document.createElement('li'),b=document.createElement('b');b.textContent=x[0];li.appendChild(b);li.appendChild(document.createTextNode(x[1]));li.style.overflowWrap='anywhere';w.appendChild(li)});
+  }
+  m.addEventListener('input',show);
+  document.querySelectorAll('.pick').forEach(function(b){b.addEventListener('click',function(){m.value=b.dataset.m;show()})}); show();
+})();</script>
+</body>
+</html>

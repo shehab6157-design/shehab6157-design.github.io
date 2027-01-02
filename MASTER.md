@@ -72,12 +72,22 @@ APIS keeps the hive: the comb is its world and the page's home. Every other proj
 - **Hero**: the name in Bodoni Moda, the thesis, the lede, actions and three credentials, left; the comb, right (on phones, above). A glass console narrates APIS's real layers while you attack: *The Queen* (baseline), *Alarm Broadcast* (one signal, watched), *Quorum Consensus* (the pattern repeats, confirmed), *Containment* (sealed for review).
 - **Results**: five results in a gold-ruled ledger, each with its project gem: two from APIS's December 2026 re-test, one from Core Defense's lab tests, and two awards.
 - **The flagship card**: the live sketch with **How I tested it** under it, the project beside it (on narrow screens the project comes first). Its numbers come from the December 2026 re-test on LANL's data, the weak spot is stated beside them, and a line under them says where the first, higher numbers are.
-- **Store badge** (Hudward's card): the app's own icon, "Try Hudward on Anna", a line on where it lives and how long a try takes, and a gold Open Hudward; the whole badge is the link.
+- **Store badge** (Hudward's card): the app's own icon, "Try Hudward on Anna", a line on where it lives and how long a try takes, and a gold Open Hudward; the whole badge is the link. Off the card for now (January 2027); its styles stay.
 - **Glass cells** (project cards): dark smoked glass with a bevel, a gem-coloured rim that lights while the card is in view, the live sketch in a bevelled window with an Examine button.
 - **Examine**: a dialog with a full-size live sketch, a colour legend and numbered steps.
 - **Timeline, credentials, skills, contact**: the same panels and hairlines; validity bars fill like honey; skill gems light per project.
 - **Print**: white, two columns, no 3D, link URLs printed.
 - **404**: one empty cell over the hive, softened.
+
+## Project websites
+
+One address per project (January 2027), made so a search for a project leads to the project and not to its code. They share `project.css`, which takes its colours, type and bevels from the tokens above.
+
+- **Opening**: the project's own world as a still (`world-*.webp`), full width, words beside it on wide screens and under it on phones. Animal detection and S.O.S have their subject on the left, so their words go right (`.hero.right`). Core Defense opens with its demo, a comb of four sensors around one machine. RightPart opens with its own 3D console and wears the app's blue and steel with Instrument Sans for its headings.
+- **One working demo each**, with the rules and limits of the real code, checked against it: the MCP detector's signals and its hash chain, Core Defense's two-sensor rule, the animal alert's distance formula, the messenger's scanner, RightPart's codes, the assistant's briefing, the sweeper's two tools.
+- **Then, in this order**: how it works, results, what it cannot do yet, how to run it, questions, the other projects. Plain words, first person, no claim that the project's read-me does not make.
+- **The messenger** is called Scam-Checking Messenger on its website, because ScamShield is the name of Singapore's official anti-scam app; the page says so.
+- **For search**: one `h1`, a title under 62 characters that starts with the project's name, a description under 165, a canonical address, a preview image in `og/`, structured data, and all text in the HTML.
 
 ## Intro film
 

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RightPart: digital work instructions that check themselves</title>
+<meta name="description" content="Work instructions for assembly lines that know every code a part goes by, show each step in 3D and stop a wrong part at the bench. Free live demo, works offline.">
+<meta name="author" content="Shehab Shibli">
+<meta name="theme-color" content="#0D0905">
+<link rel="canonical" href="https://shehab6157-design.github.io/rightpart-work-instructions/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Shehab Shibli">
+<meta property="og:title" content="RightPart: digital work instructions that check themselves">
+<meta property="og:description" content="Work instructions for assembly lines that know every code a part goes by, show each step in 3D and stop a wrong part at the bench. Free live demo, works offline.">
+<meta property="og:url" content="https://shehab6157-design.github.io/rightpart-work-instructions/">
+<meta property="og:image" content="https://shehab6157-design.github.io/og/rightpart-work-instructions.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="RightPart: a bench-top console taken apart in the 3D guide, every screw in place.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230D0905'/%3E%3Cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' fill='none' stroke='%23E3B04B' stroke-width='3.4' stroke-linejoin='round'/%3E%3Cpath d='M32 20.5 43 26.8v12.4L32 45.5 21 39.2V26.8z' fill='%238DB4FF'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400..700&family=Instrument+Sans:wght@400..700&family=IBM+Plex+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/project.css">
+<style>:root{--c:#8DB4FF}
+:root{--propolis:#0A0F15;--comb:#101822;--comb-2:#162130;--wax:#F1F5FA;--wax-2:#BECAD8;--wax-3:#8FA0B3;--gold:#8DB4FF;--gold-2:#5B8DEF;--honey:#9CC0FF;--rim:rgb(150 180 220 / .2);--rim-2:rgb(150 180 220 / .36);--f-display:"Instrument Sans","Helvetica Neue",Arial,sans-serif}
+.hero h1,section h2,.verdict,.ledger b{font-weight:600;letter-spacing:-.035em}
+.lead{color:#CFDAE7}
+.btn{background:rgb(16 24 34 / .7)}.btn:hover{background:rgb(32 47 68 / .8)}
+.btn.gold{color:#06122A;background:#7FABFF}.btn.gold:hover{background:#A3C3FF}
+a{text-decoration-color:rgb(141 180 255 / .5)}
+input[type="text"]{background:#0A0F15;font-family:var(--f-mono)}
+pre,section + section,footer{border-color:var(--rim)}
+.hero-rp{background:radial-gradient(52% 74% at 74% 48%,#33455D 0%,#1A2635 46%,rgb(10 15 21 / 0) 78%)}
+.hero-rp::after{display:none}
+.hero-rp .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:clamp(20px,3vw,56px);align-items:center}
+.console{width:100%;max-width:640px;height:auto;margin-inline:auto}
+.shot{display:block;margin-top:36px;border:1px solid var(--rim-2);border-radius:14px;overflow:hidden}
+.shot img{width:100%;height:auto}
+.out[data-r="bad"]{background:#3A1216}.out[data-r="bad"] .why li{border-color:#FF8A7D}
+.out[data-r="ok"]{background:#0F2C22}.out[data-r="ok"] .why li{border-color:#3FD69A}
+@media (max-width:860px),(max-aspect-ratio:4/5){
+  .hero-rp{min-height:0;padding-block:96px 44px;background:radial-gradient(90% 46% at 50% 74%,#2C3C52 0%,#16202D 52%,rgb(10 15 21 / 0) 84%)}
+  .hero-rp .wrap{grid-template-columns:minmax(0,1fr)}
+  .console{max-width:min(88%,440px)}
+}
+</style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://shehab6157-design.github.io/rightpart-work-instructions/", "url": "https://shehab6157-design.github.io/rightpart-work-instructions/", "name": "RightPart: digital work instructions that check themselves", "description": "Work instructions for assembly lines that know every code a part goes by, show each step in 3D and stop a wrong part at the bench. Free live demo, works offline.", "isPartOf": {"@id": "https://shehab6157-design.github.io/#website"}, "about": {"@id": "https://shehab6157-design.github.io/rightpart-work-instructions/#project"}, "author": {"@id": "https://shehab6157-design.github.io/#shehab"}}, {"@type": "WebApplication", "@id": "https://shehab6157-design.github.io/rightpart-work-instructions/#project", "name": "RightPart", "description": "Work instructions for assembly lines that know every code a part goes by, show each step in 3D and stop a wrong part at the bench. Free live demo, works offline.", "url": "https://shehab6157-design.github.io/rightpart-work-instructions/", "image": "https://shehab6157-design.github.io/og/rightpart-work-instructions.jpg", "author": {"@id": "https://shehab6157-design.github.io/#shehab"}, "inLanguage": "en", "dateModified": "2027-01-02", "applicationCategory": "BusinessApplication", "operatingSystem": "Any, in a web browser", "installUrl": "https://shehab6157-design.github.io/rightpart/", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "keywords": "digital work instructions, assembly line, manufacturing, bill of materials, quality"}, {"@type": "Person", "@id": "https://shehab6157-design.github.io/#shehab", "name": "Shehab Shibli", "url": "https://shehab6157-design.github.io/"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Shehab Shibli", "item": "https://shehab6157-design.github.io/"}, {"@type": "ListItem", "position": 2, "name": "RightPart", "item": "https://shehab6157-design.github.io/rightpart-work-instructions/"}]}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="/"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5 55.4 18.5v27L32 59 8.6 45.5v-27z" fill="none" stroke="#E3B04B" stroke-width="3.6" stroke-linejoin="round"/><path d="M32 20 43 26.3v12.6L32 45.2 21 38.9V26.3z" fill="var(--c)"/></svg>Shehab Shibli</a>
+  <a class="opt" href="#try">Try it</a><a class="opt" href="#does">What it does</a><a class="opt" href="#limits">Before you use it</a><a href="https://github.com/shehab6157-design/shehab6157-design.github.io/tree/main/rightpart">Code</a>
+</div></header>
+<main id="main">
+<div class="hero hero-rp">
+  <div class="wrap">
+    <div class="words">
+      <h1>RightPart</h1>
+      <p class="lead">Work instructions for assembly lines that check themselves. Every part is known by all of its codes, each step is shown in 3D, and a wrong screw is stopped at the bench before it goes in.</p>
+      <div class="links"><a class="btn gold" href="/rightpart/">Open RightPart</a><a class="btn" href="#try">Try a wrong screw</a></div>
+    </div>
+    <img class="console" src="/rightpart-console.webp" width="1300" height="1303" alt="The RightPart 3D guide: a bench-top console taken apart, with its cover, power supply, circuit board, front panel and every screw floating in place." fetchpriority="high">
+  </div>
+</div>
+
+<section id="problem" aria-labelledby="proT"><div class="wrap split">
+  <h2 id="proT">A PDF cannot check anything</h2>
+  <div>
+    <p>Most assembly lines still build from step-by-step PDFs. One screw can go by four names, and two screws can differ by only 2 mm.</p>
+    <p style="margin-top:14px">When an engineering change swaps one screw for another and the instructions are never updated, the old screw keeps going in, unit after unit, until someone happens to notice.</p>
+  </div>
+</div></section>
+
+<section id="try" aria-labelledby="tryT"><div class="wrap">
+  <h2 id="tryT">Scan the bin before you build</h2>
+  <p class="intro">You are fitting the front panel. This step needs the M3 × 8 button head screw, number 100-0233. Pick a bin, or type any code. The parts are made up, the check works like the one in the app.</p>
+  <div class="demo">
+    <div>
+      <div class="picks" role="group" aria-label="Codes on the bins">
+        <button class="pick" type="button">100-0233</button>
+        <button class="pick" type="button">C-55013</button>
+        <button class="pick" type="button">100-0234</button>
+        <button class="pick" type="button">DS-103-308</button>
+        <button class="pick" type="button">SCR-TX-36</button>
+      </div>
+      <label class="lab" for="code" style="margin-top:24px">Or type a code</label>
+      <input type="text" id="code" value="100-0234" spellcheck="false" autocapitalize="characters" autocomplete="off">
+    </div>
+    <div class="out" id="out" aria-live="polite">
+      <p class="verdict" id="verdict"></p>
+      <ul class="why" id="why"></ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="does" aria-labelledby="doesT"><div class="wrap split">
+  <div><h2 id="doesT">What it does</h2>
+  <p class="intro">It is made for the person at the bench, and for the engineer who writes the instructions.</p></div>
+  <ul class="plain">
+    <li><strong>One part, every code.</strong> Your own number, the customer’s, the supplier’s and the old one all lead to the same part, with or without dashes.</li>
+    <li><strong>Each step in 3D.</strong> The parts of the step fly into place, in the right order, drawn from their real sizes.</li>
+    <li><strong>It compares your documents.</strong> The parts list, the instructions and the change history are checked against each other, and a step that still fits an outdated screw is found.</li>
+    <li><strong>One score for the whole set.</strong> A health check out of 100 shows what is built into every unit and what to fix first.</li>
+    <li><strong>It answers questions.</strong> “Which screw goes in step 7?” is answered from your own data, with the source, and without AI.</li>
+    <li><strong>It reads the files you have.</strong> Excel, CSV and PDF. Steps taken from a PDF stay drafts until an engineer has reviewed them.</li>
+  </ul>
+</div></section>
+
+<section id="look" aria-labelledby="lookT"><div class="wrap">
+  <h2 id="lookT">It found the mistake in the demo</h2>
+  <p class="intro">The demo product has one mistake built in. A change from 10 mm to 8 mm screws never reached step 7. The check finds it, explains it and says what to do.</p>
+  <a class="shot" href="/rightpart/#/audit"><img src="/rightpart-check.webp" width="1440" height="900" loading="lazy" alt="The integrity check in RightPart. The first finding says that step 7 probably fits the wrong screw, M3 by 10 where the parts list asks for M3 by 8."></a>
+  <ul class="ledger">
+    <li><b>22 <small>kinds</small></b><p>of mistakes are looked for, from a wrong screw in a step to one code used for two parts.</p></li>
+    <li><b>136 <small>codes</small></b><p>lead to 52 parts in the demo library.</p></li>
+    <li><b>0 uploads</b><p>are needed. Everything is read and worked out on your device.</p></li>
+  </ul>
+</div></section>
+
+<section id="limits" aria-labelledby="limT"><div class="wrap split">
+  <h2 id="limT">Before you use it at work</h2>
+  <ul class="plain">
+    <li>It is a working prototype. It is not validated for regulated production, such as medical devices.</li>
+    <li>Use it next to your approved instructions, never instead of them.</li>
+    <li>The products, numbers and torque values in the demo are invented.</li>
+    <li>Load real drawings or customer numbers only on a device your company allows.</li>
+  </ul>
+</div></section>
+
+<section id="questions" aria-labelledby="qT"><div class="wrap">
+  <h2 id="qT">Questions</h2>
+  <div class="qa">
+    <div><h3>Where does my company’s data go?</h3><p>It stays in the browser on your device. A company can also connect a server of its own, and that is optional.</p></div>
+    <div><h3>Does it work without internet?</h3><p>Yes. After the first visit it works offline, and you can install it like an app.</p></div>
+    <div><h3>Which languages does it have?</h3><p>English and Hebrew today, including right to left. More are being translated.</p></div>
+    <div><h3>What does it cost?</h3><p>The demo is free to open and try, with no account.</p></div>
+  </div>
+</div></section>
+<section aria-labelledby="moreT"><div class="wrap">
+  <h2 id="moreT">My other projects</h2>
+  <ul class="more"><li><a href="/apis-lateral-movement-detector/">APIS</a><span>Finds attackers moving inside a network, tested on real data.</span></li><li><a href="/core-defense/">Core Defense</a><span>A small Linux network that defends itself.</span></li><li><a href="/mcp-security-proxy/">MCP Security Proxy</a><span>Watches what AI agents do with their tools.</span></li><li><a href="/on-road-animal-detection-system/">On-Road Animal Detection</a><span>An in-car unit that warns drivers about animals.</span></li><li><a href="/bio-inspired-solar-screen/">Bio-Inspired Solar Screen</a><span>Which ideas from nature save a screen’s energy.</span></li><li><a href="/sos-sustainable-orbit-sweeper/">S.O.S: Sustainable Orbit Sweeper</a><span>A satellite concept that cleans up space debris.</span></li><li><a href="/scam-checking-messenger/">Scam-Checking Messenger</a><span>A chat prototype that checks messages before you read them.</span></li><li><a href="/personal-ai-assistant/">Personal AI Assistant</a><span>A private chat assistant that remembers.</span></li></ul>
+</div></section>
+</main>
+<footer><div class="wrap">
+  <p>Made by <a href="/">Shehab Shibli</a>, Network Engineering and Computer Security graduate.</p>
+  <a href="/#contact">Contact me</a>
+  <a href="https://www.linkedin.com/in/shehab-shibli">LinkedIn</a>
+  <a href="https://github.com/shehab6157-design/shehab6157-design.github.io/tree/main/rightpart">Code on GitHub</a>
+</div></footer>
+<script>(function(){
+  // Codes and sizes from rightpart/data/demo-library.json. Dashes, spaces and capitals do not matter, as in the app.
+  var A='100-0233',B='100-0234',C='100-0236',D='100-0238';
+  var name={}; name[A]='Button head screw M3 × 8'; name[B]='Button head screw M3 × 10'; name[C]='Pan head screw M3 × 6, Torx'; name[D]='Socket head cap screw M3 × 8';
+  var codes={'100-0233':[A],'C-55013':[A],'AF-7380-M3-8-A2':[A],'7380-0308-A2':[A],'DS-103-308':[A,D],'100-0234':[B],'C-55014':[B],'AF-7380-M3-10-A2':[B],'DS-103-310':[B],'7380-0310-A2':[B],'100-0236':[C],'C-55016':[C],'AF-14583-M3-6-A2':[C],'SCR-TX-36':[C],'100-0238':[D],'AF-4762-M3-8-A2':[D]};
+  var why={}; why[B]='It is 2 mm longer. It would hit the bottom of the 5 mm hole before it holds the panel.'; why[C]='It is 2 mm shorter and needs a different bit.'; why[D]='The thread and the length are the same, but the head is a different shape.';
+  function key(s){return s.toUpperCase().replace(/[^A-Z0-9]/g,'')}
+  var map={};Object.keys(codes).forEach(function(k){map[key(k)]=[k,codes[k]]});
+  var i=document.getElementById('code'),v=document.getElementById('verdict'),w=document.getElementById('why'),o=document.getElementById('out'),p=document.querySelectorAll('.pick');
+  function line(a,b){var li=document.createElement('li'),x=document.createElement('b');x.textContent=a;li.appendChild(x);li.appendChild(document.createTextNode(b));w.appendChild(li)}
+  function show(){
+    var k=key(i.value),m=map[k];w.textContent='';
+    p.forEach(function(x){x.setAttribute('aria-pressed',key(x.textContent)===k)});
+    if(!k){o.dataset.r='';v.textContent='Scan or type a code';return}
+    if(!m){o.dataset.r='bad';v.textContent='Unknown code';line('Do not fit it yet','No part in the demo has this code. Check the label, or ask before you build.');return}
+    if(m[1].length>1){o.dataset.r='bad';v.textContent='Stop, two parts share this code';m[1].forEach(function(n){line(name[n],'Number '+n+(n===A?', the one this step needs.':', not the one this step needs.'))});return}
+    var n=m[1][0];
+    if(n===A){o.dataset.r='ok';v.textContent='Right part';line(name[n],m[0]===A?'This is the screw the step needs.':m[0]+' is another name for 100-0233. Same screw.')}
+    else{o.dataset.r='bad';v.textContent='Stop, wrong part';line(name[n],why[n])}
+  }
+  i.addEventListener('input',show); p.forEach(function(x){x.addEventListener('click',function(){i.value=x.textContent;show()})}); show();
+})();</script>
+</body>
+</html>

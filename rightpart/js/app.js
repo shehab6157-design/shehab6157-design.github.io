@@ -101,6 +101,7 @@ function match(path) {
 let cleanup = null;
 let renderSeq = 0;
 let firstRender = true;
+const SITE_TITLE = document.title;
 let currentNav = 'home';
 
 export function navigate(hash) {
@@ -129,7 +130,9 @@ async function route() {
     const view = await mod.default({ app, params: m.params, query, navigate });
     if (seq !== renderSeq) return;
     main.innerHTML = String(view.html);
-    document.title = view.title ? `${view.title} · RightPart` : 'RightPart';
+    // The front page keeps the full title from index.html: it is what search engines show.
+    const front = m.route.path === '' && document.documentElement.lang === 'en';
+    document.title = front ? SITE_TITLE : view.title ? `${view.title} · RightPart` : 'RightPart';
     if (!firstRender && !view.keepScroll) window.scrollTo({ top: 0, behavior: 'instant' });
     cleanup = view.mount?.(main) || null;
     if (!firstRender) main.focus({ preventScroll: true });

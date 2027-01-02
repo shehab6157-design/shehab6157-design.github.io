@@ -422,7 +422,7 @@ function buildTitles(){
   const proj = (k, nm, sub, b0, b1, d0 = .35) => { const t0 = TB(b0) + d0, t1 = CUT(b1);
     title((k === "hud" ? APPICON : gem(k)) + nm, nm.length > 18 ? "lg long" : "lg", L(.08, .62, {py: .66}), t0, t1, {inD: .5, outD: .24});
     title(sub, "cap", L(.08, "calc(62% + clamp(38px, 4.6vw, 76px) * 1.25)", {py: "calc(66% + clamp(34px, 9vw, 56px) * 1.3)"}), t0 + .18, t1, {inD: .5, outD: .24}); };
-  proj("hud", "Hudward", "A free anti-scam app in 27 languages, live on Anna", SB.hud, SB.mcp);
+  proj("hud", "Hudward", "A free anti-scam app in 27 languages", SB.hud, SB.mcp);
   proj("mcp", "MCP Security Proxy", "Every AI-agent tool call, logged in a hash-chained trail", SB.mcp, SB.animal);
   proj("animal", "Animal detection", "Night vision on an in-car Pi 5, cars within 1 km warned", SB.animal, SB.solar);
   proj("solar", "Bio-inspired solar screen", "68% less energy over a phone's office day, simulated", SB.solar, SB.sos);
